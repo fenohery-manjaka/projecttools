@@ -39,7 +39,7 @@ const confirm = (message: string) => window.confirm(message);
 
 function toggle(role: Role, permission: string, granted: boolean) {
     router.put(
-        RolePermissionController.update.url(role.id),
+        RolePermissionController.update.url(String(role.id)),
         { permission, granted },
         { preserveScroll: true },
     );
@@ -65,7 +65,7 @@ function toggle(role: Role, permission: string, granted: boolean) {
                 class="flex flex-wrap items-center gap-3 p-3"
             >
                 <Form
-                    v-bind="RoleController.update.form(role.id)"
+                    v-bind="RoleController.update.form(String(role.id))"
                     :options="{ preserveScroll: true }"
                     class="flex flex-1 items-center gap-2"
                     v-slot="{ errors, processing }"
@@ -92,7 +92,7 @@ function toggle(role: Role, permission: string, granted: boolean) {
                     }}
                 </span>
                 <Form
-                    v-bind="RoleController.destroy.form(role.id)"
+                    v-bind="RoleController.destroy.form(String(role.id))"
                     :options="{ preserveScroll: true }"
                     @before="
                         () =>

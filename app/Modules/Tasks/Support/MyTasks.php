@@ -5,11 +5,6 @@ namespace App\Modules\Tasks\Support;
 use App\Models\User;
 use App\Modules\Tasks\Models\Task;
 use Illuminate\Database\Eloquent\Builder;
-<<<<<<< HEAD
-
-class MyTasks
-{
-=======
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -26,29 +21,11 @@ class MyTasks
         'none' => 'Sans échéance',
     ];
 
->>>>>>> 1262d364762aee46cda10c0c526e9a58395f4ee8
     /**
      * @return Builder<Task>
      */
     public function query(User $user): Builder
     {
-<<<<<<< HEAD
-        $today = today()->toDateString();
-        $endOfWeek = today()->addDays(7)->toDateString();
-
-        return Task::query()
-            ->visibleTo($user)
-            ->open()
-            ->whereHas('assignees', fn (Builder $query) => $query->whereKey($user->id))
-            ->with(['project:id,name,color', 'status', 'assignees:id,name'])
-            ->orderByRaw(
-                'case when due_on < ? then 0 when due_on = ? then 1 when due_on <= ? then 2 when due_on is null then 4 else 3 end',
-                [$today, $today, $endOfWeek],
-            )
-            ->byPriority()
-            ->orderBy('due_on')
-            ->orderBy('id');
-=======
         return Task::query()
             ->visibleTo($user)
             ->whereHas('assignees', fn (Builder $users) => $users->whereKey($user->id));
@@ -105,6 +82,5 @@ class MyTasks
             ->latest('id')
             ->limit($limit)
             ->get();
->>>>>>> 1262d364762aee46cda10c0c526e9a58395f4ee8
     }
 }

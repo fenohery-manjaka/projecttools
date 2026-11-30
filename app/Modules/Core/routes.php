@@ -5,11 +5,17 @@
 | Roles and modules are reserved to the super admin (the "administer" gate is false for everyone else).
 */
 
+use App\Modules\Core\Http\Controllers\CalendarController;
 use App\Modules\Core\Http\Controllers\Settings\MemberController;
 use App\Modules\Core\Http\Controllers\Settings\ModuleController;
 use App\Modules\Core\Http\Controllers\Settings\RoleController;
 use App\Modules\Core\Http\Controllers\Settings\RolePermissionController;
+use App\Modules\Projects\Models\Project;
 use Illuminate\Support\Facades\Route;
+
+Route::get('calendar', [CalendarController::class, 'index'])
+    ->can('viewAny', Project::class)
+    ->name('calendar.index');
 
 Route::prefix('settings')->name('settings.')->group(function () {
     Route::middleware('can:administer')->group(function () {

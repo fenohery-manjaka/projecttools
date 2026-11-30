@@ -4,6 +4,7 @@ namespace App\Modules\Core;
 
 use App\Modules\Core\Navigation\NavigationGroup;
 use App\Modules\Core\Navigation\NavigationItem;
+use App\Modules\Projects\Models\Project;
 
 /**
  * Members, roles, settings and the module registry itself. Always enabled.
@@ -42,6 +43,7 @@ class CoreModule extends Module
     {
         return [
             new NavigationItem(title: 'Accueil', route: 'dashboard', icon: 'LayoutGrid', group: NavigationGroup::Work, order: 10),
+            new NavigationItem(title: 'Calendrier', route: 'calendar.index', icon: 'Calendar', group: NavigationGroup::Work, ability: 'viewAny', abilityArguments: [Project::class], order: 40),
         ];
     }
 }

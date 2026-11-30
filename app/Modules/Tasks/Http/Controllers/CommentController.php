@@ -16,7 +16,11 @@ class CommentController extends Controller
             ->whereNull('deactivated_at')
             ->pluck('users.id')
             ->push($task->project->owner_id)
+            ->map(fn (mixed $id): int => (int) $id)
+            ->values()
             ->all();
+
+        $allowedUserIds = array_values($allowedUserIds);
 
         $postComment->handle(
             $task,

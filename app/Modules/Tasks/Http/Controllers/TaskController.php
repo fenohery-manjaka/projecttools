@@ -105,7 +105,6 @@ class TaskController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-<<<<<<< HEAD
         $task->load([
             'project:id,name,color,archived_at,owner_id',
             'project.owner:id,name,deactivated_at',
@@ -115,6 +114,7 @@ class TaskController extends Controller
             'assignees:id,name',
             'creator:id,name',
             'comments.author:id,name',
+            'subtasks',
         ]);
 
         $mentionable = $task->project->members
@@ -123,9 +123,6 @@ class TaskController extends Controller
             ->unique('id')
             ->sortBy('name')
             ->values();
-=======
-        $task->load(['project:id,name,color,archived_at', 'status', 'milestone:id,name,due_on', 'assignees:id,name', 'creator:id,name', 'subtasks']);
->>>>>>> 1262d364762aee46cda10c0c526e9a58395f4ee8
 
         return Inertia::render('tasks/Show', [
             'task' => [

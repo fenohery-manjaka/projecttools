@@ -1,5 +1,6 @@
 import type { LucideIcon } from '@lucide/vue';
 import {
+    Calendar,
     Circle,
     CircleCheck,
     Folder,
@@ -11,6 +12,7 @@ import {
  * Icons a module may name in its NavigationItem. A new module adds its icon here.
  */
 const icons: Record<string, LucideIcon> = {
+    Calendar,
     CircleCheck,
     Folder,
     LayoutGrid,
