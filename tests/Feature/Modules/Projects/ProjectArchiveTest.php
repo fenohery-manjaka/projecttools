@@ -25,7 +25,7 @@ class ProjectArchiveTest extends TestCase
 
     public function test_the_project_list_filters_visible_projects_and_exposes_counts(): void
     {
-        $user = $this->userWithRole('Responsable');
+        $user = $this->userWithPermissions('projects.view');
         $active = Project::factory()->withStatus(ProjectStatusCategory::Active)->withMember($user)->create();
         $paused = Project::factory()->withStatus(ProjectStatusCategory::Paused)->withMember($user)->create();
         $archived = Project::factory()->archived()->withMember($user)->create();

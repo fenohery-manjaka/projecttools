@@ -43,7 +43,7 @@ class HomeController extends Controller
                 'assignees' => $item->assignees,
             ])->all(),
             'summary' => ['count' => $attention->count()],
-            'myTasks' => $myTasks->query($user)->limit(6)->get()->map(fn (Task $task): array => $presenter->summary($task))->all(),
+            'myTasks' => $myTasks->open($user, 6)->map(fn (Task $task): array => $presenter->summary($task))->all(),
             'agenda' => $agenda->map(fn ($item): array => [
                 'date' => $item->date,
                 'type' => $item->type->value,

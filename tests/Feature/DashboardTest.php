@@ -133,7 +133,9 @@ class DashboardTest extends TestCase
         Task::factory()->for($project)->assignedTo($user)->create(['title' => 'Aujourd’hui', 'due_on' => '2026-11-25', 'priority' => 'high']);
 
         $dashboardTasks = $this->actingAs($user)->get(route('dashboard'))->assertOk()->viewData('page')['props']['myTasks'];
-        $myTasks = $this->actingAs($user)->get(route('tasks.mine'))->assertOk()->viewData('page')['props']['tasks'];
+        $myTasks = collect($this->actingAs($user)->get(route('tasks.mine'))->assertOk()->viewData('page')['props']['groups'])
+            ->flatMap(fn (array $group): array => $group['tasks'])
+            ->all();
 
         $this->assertSame(array_column($myTasks, 'id'), array_column($dashboardTasks, 'id'));
         $this->assertSame('Retard urgent', $dashboardTasks[0]['title']);

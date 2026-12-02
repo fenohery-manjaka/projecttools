@@ -83,7 +83,7 @@ class AccessControlTest extends TestCase
         $this->assertSame(['Accueil'], $this->navigationTitles($this->get(route('dashboard'))));
 
         $this->actingAs($this->userWithPermissions('projects.view'));
-        $this->assertSame(['Accueil', 'Projets'], $this->navigationTitles($this->get(route('dashboard'))));
+        $this->assertSame(['Accueil', 'Projets', 'Calendrier'], $this->navigationTitles($this->get(route('dashboard'))));
     }
 
     public function test_shared_abilities_survive_pages_that_send_their_own_can_prop(): void

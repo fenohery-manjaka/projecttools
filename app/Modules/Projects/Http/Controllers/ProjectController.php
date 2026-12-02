@@ -43,6 +43,7 @@ class ProjectController extends Controller
             ->with(['owner:id,name', 'status'])
             ->withCount('members')
             ->latest()
+            ->orderByDesc('id')
             ->get();
 
         return Inertia::render('projects/Index', [

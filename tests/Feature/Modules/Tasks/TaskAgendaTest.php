@@ -99,6 +99,7 @@ class TaskAgendaTest extends TestCase
         $user = User::factory()->create();
         $project = Project::factory()->withMember($user)->create();
         Task::factory()->for($project)->count(3)->dueOn(today()->subDay()->toDateString())->create();
+        $user->checkPermissionTo('projects.view-all');
         $queryCount = 0;
         DB::listen(function (QueryExecuted $query) use (&$queryCount): void {
             if (str_starts_with(strtolower(ltrim($query->sql)), 'select')) {

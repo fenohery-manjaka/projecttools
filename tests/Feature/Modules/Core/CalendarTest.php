@@ -4,6 +4,7 @@ namespace Tests\Feature\Modules\Core;
 
 use App\Models\User;
 use App\Modules\Projects\Models\Project;
+use App\Modules\Tasks\Models\Task;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -42,12 +43,17 @@ class CalendarTest extends TestCase
         $this->assertSame('/calendar', $calendar['href'] ?? null);
     }
 
-    public function test_an_invalid_month_is_rejected_and_a_user_without_project_access_is_forbidden(): void
+    public function test_an_invalid_month_is_rejected_and_a_user_without_project_membership_sees_no_tasks(): void
     {
         $this->seedRoles();
         $user = User::factory()->create()->assignRole('Contributeur');
+        $project = Project::factory()->create();
+        Task::factory()->for($project)->dueOn(today()->addDay()->toDateString())->create(['title' => 'Tâche invisible']);
 
         $this->actingAs($user)->get(route('calendar.index', ['month' => '2026-13']))->assertSessionHasErrors('month');
-        $this->actingAs($user)->get(route('calendar.index'))->assertForbidden();
+        $page = $this->actingAs($user)->get(route('calendar.index'))->assertOk()->viewData('page')['props'];
+
+        $this->assertSame([], $page['late']);
+        $this->assertSame([], $page['upcoming']);
     }
 }
