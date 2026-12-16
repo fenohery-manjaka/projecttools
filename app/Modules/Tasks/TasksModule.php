@@ -60,16 +60,17 @@ class TasksModule extends Module
     {
         return array_values(Task::query()
             ->visibleTo($user)
-            ->open()
             ->whereBetween('due_on', [$from->toDateString(), $to->toDateString()])
-            ->with('project:id,name,color')
+            ->with(['project:id,name,color', 'status'])
             ->orderBy('due_on')
             ->orderBy('id')
             ->get()
             ->map(fn (Task $task): AgendaItem => new AgendaItem(
                 $task->due_on->toDateString(), null, AgendaItemType::TaskDue,
                 $task->title, route('tasks.show', $task), $task->project->color,
-                false, false, $task->project->name,
+                $task->is_late, $task->isDone(), $task->project->name,
+                taskId: $task->id,
+                canSchedule: ! $task->isDone() && $user->can('update', $task),
             ))
             ->values()
             ->all());

@@ -45,18 +45,19 @@ class TaskRequest extends FormRequest
     public function rules(): array
     {
         $projectId = $this->integer('project_id');
+        $isCreating = $this->route('task') === null;
 
         return [
             'title' => ['required', 'string', 'max:200'],
             'project_id' => ['required', 'integer', Rule::exists('projects', 'id')],
-            'milestone_id' => ['nullable', 'integer', Rule::exists('milestones', 'id')->where('project_id', $projectId)],
+            'milestone_id' => [$isCreating ? 'required' : 'nullable', 'integer', Rule::exists('milestones', 'id')->where('project_id', $projectId)],
             'status_id' => ['required', 'integer', Rule::exists('task_statuses', 'id')],
             'priority' => ['required', Rule::enum(TaskPriority::class)],
-            'assignee_ids' => ['array'],
+            'assignee_ids' => $isCreating ? ['required', 'array', 'min:1'] : ['array'],
             'assignee_ids.*' => ['integer', 'distinct'],
-            'due_on' => ['nullable', 'date'],
-            'estimate_hours' => ['nullable', 'numeric', 'min:0', 'max:9999'],
-            'description' => ['nullable', 'string', 'max:5000'],
+            'due_on' => [$isCreating ? 'required' : 'nullable', 'date'],
+            'estimate_hours' => [$isCreating ? 'required' : 'nullable', 'numeric', 'min:0', 'max:9999'],
+            'description' => [$isCreating ? 'required' : 'nullable', 'string', 'max:5000'],
             'blocked_reason' => ['nullable', 'string', 'max:2000'],
         ];
     }

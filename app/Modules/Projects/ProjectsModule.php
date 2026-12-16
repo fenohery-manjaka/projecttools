@@ -8,6 +8,8 @@ use App\Modules\Core\Agenda\AgendaItemType;
 use App\Modules\Core\Module;
 use App\Modules\Core\Navigation\NavigationGroup;
 use App\Modules\Core\Navigation\NavigationItem;
+use App\Modules\Projects\Enums\LeaveRequestStatus;
+use App\Modules\Projects\Models\LeaveRequest;
 use App\Modules\Projects\Models\Milestone;
 use App\Modules\Projects\Models\Project;
 use Carbon\CarbonImmutable;
@@ -46,6 +48,7 @@ class ProjectsModule extends Module
             'projects.update' => 'Modifier un projet',
             'projects.delete' => 'Supprimer un projet',
             'projects.manage-members' => 'Gérer les membres d’un projet',
+            'projects.review-leave' => 'Valider les demandes de congé',
         ];
     }
 
@@ -93,6 +96,46 @@ class ProjectsModule extends Module
                 false, false, $project->name,
             ));
 
-        return array_values($milestones->concat($projectEnds)->all());
+        $leaveRequests = LeaveRequest::query()
+            ->whereIn('status', [LeaveRequestStatus::Pending, LeaveRequestStatus::Approved])
+            ->whereDate('starts_on', '<=', $to->toDateString())
+            ->whereDate('ends_on', '>=', $from->toDateString())
+            ->whereHas('project', function ($query) use ($user): void {
+                $query->whereNull('archived_at');
+
+                if (! $user->is_super_admin && ! $user->checkPermissionTo('projects.review-leave')) {
+                    $query->where(fn ($team) => $team
+                        ->where('owner_id', $user->id)
+                        ->orWhereHas('members', fn ($members) => $members->whereKey($user->id)));
+                }
+            })
+            ->with(['project:id,name,color', 'user:id,name'])
+            ->orderBy('starts_on')
+            ->orderBy('id')
+            ->get()
+            ->flatMap(function (LeaveRequest $leaveRequest) use ($from, $to): array {
+                $leaveStart = CarbonImmutable::parse($leaveRequest->starts_on->toDateString());
+                $leaveEnd = CarbonImmutable::parse($leaveRequest->ends_on->toDateString());
+                $start = $leaveStart->greaterThan($from) ? $leaveStart : $from;
+                $end = $leaveEnd->lessThan($to) ? $leaveEnd : $to;
+                $items = [];
+
+                for ($date = $start; $date->lte($end); $date = $date->addDay()) {
+                    $items[] = new AgendaItem(
+                        $date->toDateString(), null, AgendaItemType::Leave,
+                        'Congé · '.$leaveRequest->user->name,
+                        route('projects.show', $leaveRequest->project),
+                        $leaveRequest->project->color, false, false,
+                        $leaveRequest->project->name,
+                        leaveRequestId: $leaveRequest->id,
+                        status: $leaveRequest->status->value,
+                        userName: $leaveRequest->user->name,
+                    );
+                }
+
+                return $items;
+            });
+
+        return array_values($milestones->concat($projectEnds)->concat($leaveRequests)->all());
     }
 }

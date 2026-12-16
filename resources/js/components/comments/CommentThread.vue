@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import { Button } from '@/components/ui/button';
 import InputError from '@/components/InputError.vue';
 import type { Comment, MentionableUser } from '@/types/comments';
@@ -24,6 +25,15 @@ const suggestionsOpen = ref(false);
 const highlightedSuggestion = ref(0);
 const mentionStart = ref<number | null>(null);
 const mentionQuery = ref('');
+const commentToDelete = ref<Comment | null>(null);
+const deleteDialogOpen = computed({
+    get: () => commentToDelete.value !== null,
+    set: (open: boolean) => {
+        if (!open) {
+            commentToDelete.value = null;
+        }
+    },
+});
 
 const suggestions = computed(() => {
     const query = mentionQuery.value.toLocaleLowerCase();
@@ -119,10 +129,16 @@ function deleteComment(comment: Comment): void {
         return;
     }
 
-    if (!window.confirm('Supprimer ce commentaire ?')) {
+    commentToDelete.value = comment;
+}
+
+function confirmDeleteComment(): void {
+    if (!commentToDelete.value || !props.deleteUrl) {
         return;
     }
 
+    const comment = commentToDelete.value;
+    commentToDelete.value = null;
     router.delete(props.deleteUrl(comment), { preserveScroll: true });
 }
 
@@ -241,5 +257,11 @@ watch(
                 </Button>
             </div>
         </form>
+
+        <ConfirmDialog
+            v-model:open="deleteDialogOpen"
+            description="Ce commentaire sera définitivement supprimé."
+            @confirm="confirmDeleteComment"
+        />
     </section>
 </template>

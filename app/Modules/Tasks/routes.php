@@ -11,6 +11,7 @@ use App\Modules\Tasks\Http\Controllers\Settings\TaskStatusController as TaskStat
 use App\Modules\Tasks\Http\Controllers\SubtaskController;
 use App\Modules\Tasks\Http\Controllers\TaskController;
 use App\Modules\Tasks\Http\Controllers\TaskMoveController;
+use App\Modules\Tasks\Http\Controllers\TaskScheduleController;
 use App\Modules\Tasks\Http\Controllers\TaskStatusController;
 use App\Modules\Tasks\Models\Task;
 use Illuminate\Support\Facades\Route;
@@ -28,6 +29,7 @@ Route::where(['task' => '[0-9]+'])->group(function () {
     Route::put('tasks/{task}', [TaskController::class, 'update'])->can('update', 'task')->name('tasks.update');
     Route::patch('tasks/{task}/status', [TaskStatusController::class, 'update'])->can('update', 'task')->name('tasks.status.update');
     Route::patch('tasks/{task}/move', [TaskMoveController::class, 'update'])->can('update', 'task')->name('tasks.move');
+    Route::patch('tasks/{task}/schedule', [TaskScheduleController::class, 'update'])->can('update', 'task')->name('tasks.schedule');
     Route::delete('tasks/{task}', [TaskController::class, 'destroy'])->can('delete', 'task')->name('tasks.destroy');
     Route::post('tasks/{task}/comments', [CommentController::class, 'store'])->can('comment', 'task')->name('tasks.comments.store');
 

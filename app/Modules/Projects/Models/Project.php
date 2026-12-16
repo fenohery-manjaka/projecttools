@@ -87,6 +87,12 @@ class Project extends Model
         return $this->hasMany(Milestone::class)->orderBy('due_on')->orderBy('id');
     }
 
+    /** @return HasMany<LeaveRequest, $this> */
+    public function leaveRequests(): HasMany
+    {
+        return $this->hasMany(LeaveRequest::class);
+    }
+
     /**
      * Both modules are required (decision 5), so Projects may know about Tasks.
      *

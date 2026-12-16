@@ -3,6 +3,7 @@ import { Form, router } from '@inertiajs/vue3';
 import { Pencil, Trash2 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import MilestoneController from '@/actions/App/Modules/Projects/Http/Controllers/MilestoneController';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
@@ -26,6 +27,15 @@ const props = defineProps<{
 }>();
 
 const editing = ref<number | null>(null);
+const milestoneToDelete = ref<ProjectMilestone | null>(null);
+const deleteDialogOpen = computed({
+    get: () => milestoneToDelete.value !== null,
+    set: (open: boolean) => {
+        if (!open) {
+            milestoneToDelete.value = null;
+        }
+    },
+});
 
 const reachedCount = computed(
     () => props.milestones.filter((milestone) => milestone.reached).length,
@@ -51,11 +61,19 @@ function setReached(milestone: ProjectMilestone, reached: boolean) {
 }
 
 function destroy(milestone: ProjectMilestone) {
-    if (window.confirm(`Supprimer le jalon « ${milestone.name} » ?`)) {
-        router.delete(MilestoneController.destroy.url(params(milestone)), {
-            preserveScroll: true,
-        });
+    milestoneToDelete.value = milestone;
+}
+
+function confirmDestroy() {
+    if (!milestoneToDelete.value) {
+        return;
     }
+
+    const milestone = milestoneToDelete.value;
+    milestoneToDelete.value = null;
+    router.delete(MilestoneController.destroy.url(params(milestone)), {
+        preserveScroll: true,
+    });
 }
 </script>
 
@@ -227,5 +245,11 @@ function destroy(milestone: ProjectMilestone) {
                 >Ajouter</Button
             >
         </Form>
+
+        <ConfirmDialog
+            v-model:open="deleteDialogOpen"
+            description="Ce jalon sera définitivement supprimé."
+            @confirm="confirmDestroy"
+        />
     </section>
 </template>

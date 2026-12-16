@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Head, Link, router, setLayoutProps } from '@inertiajs/vue3';
 import { TriangleAlert } from '@lucide/vue';
-import { watchEffect } from 'vue';
+import { ref, watchEffect } from 'vue';
 import TaskController from '@/actions/App/Modules/Tasks/Http/Controllers/TaskController';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import CommentThread from '@/components/comments/CommentThread.vue';
 import Heading from '@/components/Heading.vue';
 import MemberAvatar from '@/components/MemberAvatar.vue';
@@ -39,6 +40,8 @@ const props = defineProps<{
     mentionable: MentionableUser[];
 }>();
 
+const deleteDialogOpen = ref(false);
+
 watchEffect(() => {
     setLayoutProps({
         breadcrumbs: [
@@ -53,9 +56,12 @@ watchEffect(() => {
 });
 
 function destroy() {
-    if (window.confirm(`Supprimer la tâche « ${props.task.title} » ?`)) {
-        router.delete(TaskController.destroy.url(props.task.id));
-    }
+    deleteDialogOpen.value = true;
+}
+
+function confirmDestroy() {
+    deleteDialogOpen.value = false;
+    router.delete(TaskController.destroy.url(props.task.id));
 }
 </script>
 
@@ -207,6 +213,12 @@ function destroy() {
             :comments="comments"
             :mentionable="mentionable"
             :submit-url="storeComment.url(task.id)"
+        />
+
+        <ConfirmDialog
+            v-model:open="deleteDialogOpen"
+            :description="`La tâche « ${task.title} » sera définitivement supprimée.`"
+            @confirm="confirmDestroy"
         />
     </div>
 </template>

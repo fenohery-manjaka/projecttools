@@ -4,6 +4,7 @@ import MemberController from '@/actions/App/Modules/Core/Http/Controllers/Settin
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import MemberAvatar from '@/components/MemberAvatar.vue';
+import SearchableSelect from '@/components/SearchableSelect.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -106,28 +107,26 @@ function editable(member: Member): boolean {
                             <Badge v-if="member.is_super_admin" variant="accent"
                                 >Super admin</Badge
                             >
-                            <select
+                            <SearchableSelect
                                 v-else-if="can.manage && editable(member)"
-                                class="control h-[30px] w-auto text-[12.5px]"
-                                :value="member.role ?? ''"
+                                class="w-auto text-[12.5px]"
+                                :model-value="member.role"
+                                :options="[
+                                    { value: '', label: 'Aucun rôle' },
+                                    ...roles.map((role) => ({
+                                        value: role,
+                                        label: role,
+                                    })),
+                                ]"
+                                placeholder="Aucun rôle"
+                                search-placeholder="Rechercher un rôle…"
                                 :aria-label="`Rôle de ${member.name}`"
-                                @change="
+                                @update:model-value="
                                     update(member, {
-                                        role:
-                                            ($event.target as HTMLSelectElement)
-                                                .value || null,
+                                        role: String($event) || null,
                                     })
                                 "
-                            >
-                                <option value="">Aucun rôle</option>
-                                <option
-                                    v-for="role in roles"
-                                    :key="role"
-                                    :value="role"
-                                >
-                                    {{ role }}
-                                </option>
-                            </select>
+                            />
                             <span v-else>{{
                                 member.role ?? 'Aucun rôle'
                             }}</span>
@@ -182,12 +181,14 @@ function editable(member: Member): boolean {
             </div>
             <div class="grid gap-2">
                 <Label for="invite-role">Rôle</Label>
-                <select id="invite-role" name="role" class="control" required>
-                    <option value="" disabled selected>Choisir un rôle</option>
-                    <option v-for="role in roles" :key="role" :value="role">
-                        {{ role }}
-                    </option>
-                </select>
+                <SearchableSelect
+                    id="invite-role"
+                    name="role"
+                    required
+                    placeholder="Choisir un rôle"
+                    search-placeholder="Rechercher un rôle…"
+                    :options="roles.map((role) => ({ value: role, label: role }))"
+                />
                 <InputError :message="errors.role" />
             </div>
             <div class="sm:col-span-3">

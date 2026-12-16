@@ -12,11 +12,13 @@ import { computed, ref, watchEffect } from 'vue';
 import ProjectArchiveController from '@/actions/App/Modules/Projects/Http/Controllers/ProjectArchiveController';
 import ProjectController from '@/actions/App/Modules/Projects/Http/Controllers/ProjectController';
 import ProjectMemberController from '@/actions/App/Modules/Projects/Http/Controllers/ProjectMemberController';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import MemberAvatar from '@/components/MemberAvatar.vue';
 import ProjectMilestones from '@/components/projects/ProjectMilestones.vue';
 import type { ProjectMilestone } from '@/components/projects/ProjectMilestones.vue';
+import SearchableSelect from '@/components/SearchableSelect.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import CreateTaskDialog from '@/components/tasks/CreateTaskDialog.vue';
 import { Badge } from '@/components/ui/badge';
@@ -54,6 +56,17 @@ const props = defineProps<{
 }>();
 
 const creatingTask = ref(false);
+const selectedMemberId = ref<number | null>(null);
+const deleteDialogOpen = ref(false);
+const memberToRemoveId = ref<number | null>(null);
+const removeMemberDialogOpen = computed({
+    get: () => memberToRemoveId.value !== null,
+    set: (open: boolean) => {
+        if (!open) {
+            memberToRemoveId.value = null;
+        }
+    },
+});
 const canEdit = computed(() => props.can.update && !props.project.archived_at);
 
 const page = usePage();
@@ -68,9 +81,12 @@ watchEffect(() => {
 });
 
 function destroy() {
-    if (window.confirm(`Supprimer le projet « ${props.project.name} » ?`)) {
-        router.delete(ProjectController.destroy.url(props.project.id));
-    }
+    deleteDialogOpen.value = true;
+}
+
+function confirmDestroy() {
+    deleteDialogOpen.value = false;
+    router.delete(ProjectController.destroy.url(props.project.id));
 }
 
 function archive() {
@@ -83,6 +99,16 @@ function archive() {
 }
 
 function removeMember(memberId: number) {
+    memberToRemoveId.value = memberId;
+}
+
+function confirmRemoveMember() {
+    if (memberToRemoveId.value === null) {
+        return;
+    }
+
+    const memberId = memberToRemoveId.value;
+    memberToRemoveId.value = null;
     router.delete(
         ProjectMemberController.destroy.url({
             project: props.project.id,
@@ -103,6 +129,19 @@ function removeMember(memberId: number) {
         >
             Projet archivé le {{ formatDate(project.archived_at, 'long') }}.
         </div>
+
+        <ConfirmDialog
+            v-model:open="deleteDialogOpen"
+            :description="`Le projet « ${project.name} » et ses données seront définitivement supprimés.`"
+            @confirm="confirmDestroy"
+        />
+        <ConfirmDialog
+            v-model:open="removeMemberDialogOpen"
+            description="Ce membre sera retiré du projet."
+            title="Confirmer le retrait"
+            confirm-label="OK"
+            @confirm="confirmRemoveMember"
+        />
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div class="flex items-center gap-4">
                 <span
@@ -233,19 +272,15 @@ function removeMember(memberId: number) {
                     class="flex flex-wrap gap-2 border-t border-border pt-3.5"
                     v-slot="{ errors, processing }"
                 >
-                    <select
+                    <SearchableSelect
+                        v-model="selectedMemberId"
                         name="user_id"
                         aria-label="Membre à ajouter"
-                        class="control flex-1"
-                    >
-                        <option
-                            v-for="member in availableMembers"
-                            :key="member.id"
-                            :value="member.id"
-                        >
-                            {{ member.name }}
-                        </option>
-                    </select>
+                        class="flex-1"
+                        placeholder="Sélectionner un membre…"
+                        search-placeholder="Rechercher un membre…"
+                        :options="availableMembers.map((member) => ({ value: member.id, label: member.name }))"
+                    />
                     <Button
                         type="submit"
                         size="sm"

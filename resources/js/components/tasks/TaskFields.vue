@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import SearchableSelect from '@/components/SearchableSelect.vue';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { TaskFormOptions, TaskFormValues } from '@/types';
@@ -9,13 +10,16 @@ const props = defineProps<
     Omit<TaskFormOptions, 'defaults'> & {
         values: TaskFormValues;
         errors: Record<string, string | undefined>;
+        requiredFields?: boolean;
     }
 >();
 
 // Project and status drive other fields: milestones and assignees come from the
 // chosen project, and a "blocked" status asks for its reason.
 const projectId = ref(props.values.project_id);
+const milestoneId = ref<number | null>(props.values.milestone_id ?? null);
 const statusId = ref(props.values.status_id);
+const priority = ref(props.values.priority);
 const assigneeIds = ref<number[]>([...props.values.assignee_ids]);
 
 const project = computed(() =>
@@ -30,6 +34,9 @@ const isBlocked = computed(
 watch(projectId, () => {
     const members = new Set(project.value?.members.map((m) => m.id));
     assigneeIds.value = assigneeIds.value.filter((id) => members.has(id));
+    if (!project.value?.milestones.some((milestone) => milestone.id === milestoneId.value)) {
+        milestoneId.value = null;
+    }
 });
 </script>
 
@@ -49,72 +56,54 @@ watch(projectId, () => {
     <div class="grid gap-4 sm:grid-cols-2">
         <div class="grid gap-2">
             <Label for="project_id">Projet</Label>
-            <select
+            <SearchableSelect
                 id="project_id"
                 v-model="projectId"
                 name="project_id"
-                class="control"
-            >
-                <option
-                    v-for="option in projects"
-                    :key="option.id"
-                    :value="option.id"
-                >
-                    {{ option.name }}
-                </option>
-            </select>
+                :options="projects.map((project) => ({ value: project.id, label: project.name }))"
+                search-placeholder="Rechercher un projet…"
+                required
+            />
             <InputError :message="errors.project_id" />
         </div>
         <div class="grid gap-2">
             <Label for="milestone_id">Jalon</Label>
-            <select
+            <SearchableSelect
                 id="milestone_id"
-                :key="projectId ?? 0"
+                v-model="milestoneId"
                 name="milestone_id"
-                class="control"
-            >
-                <option value="">Aucun</option>
-                <option
-                    v-for="milestone in project?.milestones ?? []"
-                    :key="milestone.id"
-                    :value="milestone.id"
-                    :selected="milestone.id === values.milestone_id"
-                >
-                    {{ milestone.name }}
-                </option>
-            </select>
+                placeholder="Sélectionner un jalon…"
+                search-placeholder="Rechercher un jalon…"
+                :options="(project?.milestones ?? []).map((milestone) => ({
+                    value: milestone.id,
+                    label: milestone.name,
+                }))"
+                :required="requiredFields"
+            />
             <InputError :message="errors.milestone_id" />
         </div>
         <div class="grid gap-2">
             <Label for="status_id">Statut</Label>
-            <select
+            <SearchableSelect
                 id="status_id"
                 v-model="statusId"
                 name="status_id"
-                class="control"
-            >
-                <option
-                    v-for="status in statuses"
-                    :key="status.id"
-                    :value="status.id"
-                >
-                    {{ status.name }}
-                </option>
-            </select>
+                :options="statuses.map((status) => ({ value: status.id, label: status.name }))"
+                search-placeholder="Rechercher un statut…"
+                required
+            />
             <InputError :message="errors.status_id" />
         </div>
         <div class="grid gap-2">
             <Label for="priority">Priorité</Label>
-            <select id="priority" name="priority" class="control">
-                <option
-                    v-for="priority in priorities"
-                    :key="priority.value"
-                    :value="priority.value"
-                    :selected="priority.value === values.priority"
-                >
-                    {{ priority.label }}
-                </option>
-            </select>
+            <SearchableSelect
+                id="priority"
+                v-model="priority"
+                name="priority"
+                :options="priorities"
+                search-placeholder="Rechercher une priorité…"
+                required
+            />
             <InputError :message="errors.priority" />
         </div>
         <div class="grid gap-2">
@@ -124,6 +113,7 @@ watch(projectId, () => {
                 name="due_on"
                 type="date"
                 :default-value="values.due_on ?? ''"
+                :required="requiredFields"
             />
             <InputError :message="errors.due_on" />
         </div>
@@ -136,6 +126,7 @@ watch(projectId, () => {
                 min="0"
                 step="0.5"
                 :default-value="values.estimate_hours ?? ''"
+                :required="requiredFields"
             />
             <InputError :message="errors.estimate_hours" />
         </div>
@@ -160,6 +151,7 @@ watch(projectId, () => {
                     type="checkbox"
                     name="assignee_ids[]"
                     :value="member.id"
+                    :required="requiredFields && assigneeIds.length === 0"
                     class="size-4 accent-brand"
                 />
                 {{ member.name }}
@@ -188,6 +180,7 @@ watch(projectId, () => {
             name="description"
             rows="4"
             class="control"
+            :required="requiredFields"
             :defaultValue="values.description ?? ''"
         />
         <InputError :message="errors.description" />

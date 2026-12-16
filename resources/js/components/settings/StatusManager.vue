@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { Form, router, usePage } from '@inertiajs/vue3';
 import { ArrowDown, ArrowUp, Trash2 } from '@lucide/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import InputError from '@/components/InputError.vue';
+import SearchableSelect from '@/components/SearchableSelect.vue';
 import StatusBadge from '@/components/StatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,6 +36,17 @@ const page = usePage();
 /** Status being deleted while it is still used: its replacement is asked first. */
 const deleting = ref<number | null>(null);
 const replacement = ref<number | null>(null);
+const statusToDelete = ref<(Status & { usage_count: number }) | null>(null);
+const deleteDialogOpen = computed({
+    get: () => statusToDelete.value !== null,
+    set: (open: boolean) => {
+        if (!open) {
+            statusToDelete.value = null;
+        }
+    },
+});
+const newTone = ref(props.tones[0]?.value ?? '');
+const newCategory = ref(props.categories[0]?.value ?? '');
 
 function categoryLabel(value: string): string {
     return props.categories.find((c) => c.value === value)?.label ?? value;
@@ -56,10 +69,16 @@ function destroy(status: Status & { usage_count: number }) {
         return;
     }
 
-    if (!window.confirm(`Supprimer le statut « ${status.name} » ?`)) {
+    statusToDelete.value = status;
+}
+
+function confirmDestroy() {
+    if (!statusToDelete.value) {
         return;
     }
 
+    const status = statusToDelete.value;
+    statusToDelete.value = null;
     router.delete(props.actions.destroy(status.id), {
         data: { replacement_id: replacement.value },
         preserveScroll: true,
@@ -103,39 +122,25 @@ function destroy(status: Status & { usage_count: number }) {
                         <Label :for="`tone-${status.id}`" class="sr-only"
                             >Couleur</Label
                         >
-                        <select
+                        <SearchableSelect
                             :id="`tone-${status.id}`"
+                            v-model="status.tone"
                             name="tone"
-                            class="control"
-                        >
-                            <option
-                                v-for="tone in tones"
-                                :key="tone.value"
-                                :value="tone.value"
-                                :selected="tone.value === status.tone"
-                            >
-                                {{ tone.label }}
-                            </option>
-                        </select>
+                            :options="tones"
+                            search-placeholder="Rechercher une couleur…"
+                        />
                     </div>
                     <div class="grid gap-1.5">
                         <Label :for="`category-${status.id}`" class="sr-only"
                             >Comportement</Label
                         >
-                        <select
+                        <SearchableSelect
                             :id="`category-${status.id}`"
+                            v-model="status.category"
                             name="category"
-                            class="control"
-                        >
-                            <option
-                                v-for="category in categories"
-                                :key="category.value"
-                                :value="category.value"
-                                :selected="category.value === status.category"
-                            >
-                                {{ category.label }}
-                            </option>
-                        </select>
+                            :options="categories"
+                            search-placeholder="Rechercher un comportement…"
+                        />
                         <InputError :message="errors.category" />
                     </div>
                     <div class="flex gap-1">
@@ -194,21 +199,18 @@ function destroy(status: Status & { usage_count: number }) {
                     <Label :for="`replacement-${status.id}`"
                         >Ce statut est utilisé. Le remplacer par :</Label
                     >
-                    <select
+                    <SearchableSelect
                         :id="`replacement-${status.id}`"
                         v-model="replacement"
-                        class="control w-auto"
-                    >
-                        <option
-                            v-for="other in statuses.filter(
-                                (s) => s.id !== status.id,
-                            )"
-                            :key="other.id"
-                            :value="other.id"
-                        >
-                            {{ other.name }}
-                        </option>
-                    </select>
+                        class="w-auto"
+                        :options="statuses
+                            .filter((other) => other.id !== status.id)
+                            .map((other) => ({
+                                value: other.id,
+                                label: other.name,
+                            }))"
+                        search-placeholder="Rechercher un statut…"
+                    />
                     <Button
                         size="sm"
                         variant="destructive"
@@ -237,27 +239,23 @@ function destroy(status: Status & { usage_count: number }) {
             </div>
             <div class="grid gap-1.5">
                 <Label for="new-tone">Couleur</Label>
-                <select id="new-tone" name="tone" class="control">
-                    <option
-                        v-for="tone in tones"
-                        :key="tone.value"
-                        :value="tone.value"
-                    >
-                        {{ tone.label }}
-                    </option>
-                </select>
+                <SearchableSelect
+                    id="new-tone"
+                    v-model="newTone"
+                    name="tone"
+                    :options="tones"
+                    search-placeholder="Rechercher une couleur…"
+                />
             </div>
             <div class="grid gap-1.5">
                 <Label for="new-category">Comportement</Label>
-                <select id="new-category" name="category" class="control">
-                    <option
-                        v-for="category in categories"
-                        :key="category.value"
-                        :value="category.value"
-                    >
-                        {{ category.label }}
-                    </option>
-                </select>
+                <SearchableSelect
+                    id="new-category"
+                    v-model="newCategory"
+                    name="category"
+                    :options="categories"
+                    search-placeholder="Rechercher un comportement…"
+                />
             </div>
             <Button type="submit" :disabled="processing">Ajouter</Button>
         </Form>
@@ -273,5 +271,11 @@ function destroy(status: Status & { usage_count: number }) {
                 </div>
             </dl>
         </div>
+
+        <ConfirmDialog
+            v-model:open="deleteDialogOpen"
+            :description="`Le statut « ${statusToDelete?.name ?? ''} » sera définitivement supprimé.`"
+            @confirm="confirmDestroy"
+        />
     </div>
 </template>

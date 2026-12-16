@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { Form, Head, router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 import RoleController from '@/actions/App/Modules/Core/Http/Controllers/Settings/RoleController';
 import RolePermissionController from '@/actions/App/Modules/Core/Http/Controllers/Settings/RolePermissionController';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
@@ -35,7 +37,27 @@ defineOptions({
     },
 });
 
-const confirm = (message: string) => window.confirm(message);
+const roleToDelete = ref<Role | null>(null);
+const deleteDialogOpen = computed({
+    get: () => roleToDelete.value !== null,
+    set: (open: boolean) => {
+        if (!open) {
+            roleToDelete.value = null;
+        }
+    },
+});
+
+function confirmDeleteRole(): void {
+    if (!roleToDelete.value) {
+        return;
+    }
+
+    const roleId = roleToDelete.value.id;
+    roleToDelete.value = null;
+    router.delete(RoleController.destroy.url(String(roleId)), {
+        preserveScroll: true,
+    });
+}
 
 function toggle(role: Role, permission: string, granted: boolean) {
     router.put(
@@ -91,31 +113,19 @@ function toggle(role: Role, permission: string, granted: boolean) {
                         role.users_count > 1 ? 's' : ''
                     }}
                 </span>
-                <Form
-                    v-bind="RoleController.destroy.form(String(role.id))"
-                    :options="{ preserveScroll: true }"
-                    @before="
-                        () =>
-                            confirm(
-                                `Supprimer le rôle « ${role.name} » et ses permissions ?`,
-                            )
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    :disabled="role.users_count > 0"
+                    :title="
+                        role.users_count > 0
+                            ? 'Retirez d’abord ce rôle à ses membres'
+                            : undefined
                     "
-                    v-slot="{ errors, processing }"
+                    @click="roleToDelete = role"
+                    >Supprimer</Button
                 >
-                    <Button
-                        type="submit"
-                        variant="ghost"
-                        size="sm"
-                        :disabled="processing || role.users_count > 0"
-                        :title="
-                            role.users_count > 0
-                                ? 'Retirez d’abord ce rôle à ses membres'
-                                : undefined
-                        "
-                        >Supprimer</Button
-                    >
-                    <InputError :message="errors.role" />
-                </Form>
             </li>
         </ul>
 
@@ -212,5 +222,11 @@ function toggle(role: Role, permission: string, granted: boolean) {
                 </tbody>
             </table>
         </div>
+
+        <ConfirmDialog
+            v-model:open="deleteDialogOpen"
+            :description="`Le rôle « ${roleToDelete?.name ?? ''} » et ses permissions seront définitivement supprimés.`"
+            @confirm="confirmDeleteRole"
+        />
     </div>
 </template>

@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import InputError from '@/components/InputError.vue';
+import SearchableSelect from '@/components/SearchableSelect.vue';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
@@ -21,11 +23,13 @@ export type ProjectFormOptions = {
     owners: { id: number; name: string }[];
 };
 
-defineProps<
+const props = defineProps<
     ProjectFormOptions & {
         errors: Record<string, string | undefined>;
     }
 >();
+const statusId = ref(props.values.status_id);
+const ownerId = ref(props.values.owner_id);
 </script>
 
 <template>
@@ -62,30 +66,24 @@ defineProps<
     <div class="grid gap-4 sm:grid-cols-2">
         <div class="grid gap-2">
             <Label for="status_id">Statut</Label>
-            <select id="status_id" name="status_id" class="control">
-                <option
-                    v-for="status in statuses"
-                    :key="status.id"
-                    :value="status.id"
-                    :selected="status.id === values.status_id"
-                >
-                    {{ status.name }}
-                </option>
-            </select>
+            <SearchableSelect
+                id="status_id"
+                v-model="statusId"
+                name="status_id"
+                :options="statuses.map((status) => ({ value: status.id, label: status.name }))"
+                search-placeholder="Rechercher un statut…"
+            />
             <InputError :message="errors.status_id" />
         </div>
         <div class="grid gap-2">
             <Label for="owner_id">Responsable</Label>
-            <select id="owner_id" name="owner_id" class="control">
-                <option
-                    v-for="owner in owners"
-                    :key="owner.id"
-                    :value="owner.id"
-                    :selected="owner.id === values.owner_id"
-                >
-                    {{ owner.name }}
-                </option>
-            </select>
+            <SearchableSelect
+                id="owner_id"
+                v-model="ownerId"
+                name="owner_id"
+                :options="owners.map((owner) => ({ value: owner.id, label: owner.name }))"
+                search-placeholder="Rechercher un responsable…"
+            />
             <InputError :message="errors.owner_id" />
         </div>
         <div class="grid gap-2">

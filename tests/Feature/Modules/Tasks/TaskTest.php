@@ -77,6 +77,25 @@ class TaskTest extends TestCase
             ->assertSessionHasErrors(['assignee_ids', 'milestone_id']);
     }
 
+    public function test_creating_a_task_requires_all_creation_fields(): void
+    {
+        $this->actingAs($this->contributor)
+            ->post(route('tasks.store'), $this->payload([
+                'milestone_id' => null,
+                'assignee_ids' => [],
+                'due_on' => null,
+                'estimate_hours' => null,
+                'description' => '',
+            ]))
+            ->assertSessionHasErrors([
+                'milestone_id',
+                'assignee_ids',
+                'due_on',
+                'estimate_hours',
+                'description',
+            ]);
+    }
+
     public function test_a_blocked_status_needs_a_reason_on_the_server(): void
     {
         $blocked = TaskStatus::firstOf(TaskStatusCategory::Blocked);

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Modules\Projects\Enums\ProjectStatusCategory;
+use App\Modules\Projects\Models\LeaveRequest;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Projects\Models\ProjectStatus;
 use App\Modules\Tasks\Models\Task;
@@ -140,5 +141,121 @@ class DashboardTest extends TestCase
         $this->assertSame(array_column($myTasks, 'id'), array_column($dashboardTasks, 'id'));
         $this->assertSame('Retard urgent', $dashboardTasks[0]['title']);
         $this->assertSame('En retard', $dashboardTasks[1]['title']);
+    }
+
+    public function test_my_leave_requests_have_their_own_dashboard_section_and_are_not_listed_as_agenda_items(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-25 12:00'));
+        $user = $this->userWithRole('Contributeur');
+        $project = Project::factory()->withMember($user)->create();
+        LeaveRequest::factory()->for($project)->for($user, 'user')->approved()->create([
+            'starts_on' => '2026-11-28',
+            'ends_on' => '2026-11-29',
+        ]);
+        LeaveRequest::factory()->for($project)->for($user, 'user')->create([
+            'starts_on' => '2026-12-03',
+            'ends_on' => '2026-12-04',
+        ]);
+
+        $props = $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->viewData('page')['props'];
+
+        $this->assertSame([], $props['agenda']);
+        $this->assertSame([
+            ['startsOn' => '2026-11-28', 'endsOn' => '2026-11-29', 'status' => 'approved'],
+            ['startsOn' => '2026-12-03', 'endsOn' => '2026-12-04', 'status' => 'pending'],
+        ], array_map(
+            static fn (array $leave): array => [
+                'startsOn' => $leave['startsOn'],
+                'endsOn' => $leave['endsOn'],
+                'status' => $leave['status'],
+            ],
+            $props['myLeaveRequests'],
+        ));
+    }
+
+    public function test_a_contributor_sees_pending_leave_requests_to_review_on_the_dashboard(): void
+    {
+        $contributor = $this->userWithRole('Contributeur');
+        $member = $this->userWithRole('Contributeur');
+        $project = Project::factory()->for($member, 'owner')->create();
+        $leaveRequest = LeaveRequest::factory()->for($project)->for($member, 'user')->create([
+            'starts_on' => '2027-01-10',
+            'ends_on' => '2027-01-12',
+        ]);
+
+        $props = $this->actingAs($contributor)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->viewData('page')['props'];
+
+        $this->assertSame([[
+            'id' => $leaveRequest->id,
+            'project_id' => $project->id,
+            'project_name' => $project->name,
+            'user_name' => $member->name,
+            'starts_on' => '2027-01-10',
+            'ends_on' => '2027-01-12',
+            'description' => $leaveRequest->description,
+            'status' => 'pending',
+            'review_note' => null,
+            'annual_balance' => null,
+            'can_review' => true,
+        ]], $props['pendingLeaveRequests']);
+        $this->assertSame(1, $props['pendingLeaveRequestsCount']);
+    }
+
+    public function test_a_contributor_sees_a_super_admins_pending_leave_and_no_longer_sees_it_after_review(): void
+    {
+        $superAdmin = User::factory()->superAdmin()->create(['name' => 'Test User']);
+        $contributor = $this->userWithRole('Contributeur');
+        $project = Project::factory()->for($superAdmin, 'owner')->withMember($contributor)->create();
+        $leaveRequest = LeaveRequest::factory()->for($project)->for($superAdmin, 'user')->create([
+            'starts_on' => '2027-01-15',
+            'ends_on' => '2027-01-17',
+            'description' => 'Congé annuel',
+        ]);
+
+        $props = $this->actingAs($contributor)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->viewData('page')['props'];
+
+        $this->assertCount(1, $props['pendingLeaveRequests']);
+        $this->assertSame('Test User', $props['pendingLeaveRequests'][0]['user_name']);
+        $this->assertSame(1, $props['pendingLeaveRequestsCount']);
+
+        $this->actingAs($contributor)
+            ->patch(route('projects.leave-requests.review', $leaveRequest), [
+                'status' => 'approved',
+                'review_note' => 'Bon congé',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $afterProps = $this->actingAs($contributor)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->viewData('page')['props'];
+
+        $this->assertSame([], $afterProps['pendingLeaveRequests']);
+        $this->assertSame(0, $afterProps['pendingLeaveRequestsCount']);
+    }
+
+    public function test_an_observer_does_not_see_pending_leave_requests_to_review_on_the_dashboard(): void
+    {
+        $superAdmin = User::factory()->superAdmin()->create();
+        $observer = $this->userWithRole('Observateur');
+        $project = Project::factory()->for($superAdmin, 'owner')->withMember($observer)->create();
+        LeaveRequest::factory()->for($project)->for($superAdmin, 'user')->create();
+
+        $props = $this->actingAs($observer)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->viewData('page')['props'];
+
+        $this->assertSame([], $props['pendingLeaveRequests']);
+        $this->assertSame(0, $props['pendingLeaveRequestsCount']);
     }
 }

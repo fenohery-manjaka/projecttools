@@ -14,5 +14,10 @@ final readonly class AgendaItem
         public bool $isLate,
         public bool $isDone,
         public string $projectName,
+        public ?int $taskId = null,
+        public bool $canSchedule = false,
+        public ?int $leaveRequestId = null,
+        public ?string $status = null,
+        public ?string $userName = null,
     ) {}
 }

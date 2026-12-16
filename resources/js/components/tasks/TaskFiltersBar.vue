@@ -3,6 +3,7 @@ import { useDebounceFn } from '@vueuse/core';
 import { Search } from '@lucide/vue';
 import { ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
+import SearchableSelect from '@/components/SearchableSelect.vue';
 
 export type TaskFilterValues = {
     project: number | null;
@@ -80,86 +81,63 @@ function reset() {
             />
         </label>
 
-        <select
-            class="control w-auto"
+        <SearchableSelect
             aria-label="Projet"
-            :value="filters.project ?? ''"
-            @change="
-                set(
-                    'project',
-                    number(($event.target as HTMLSelectElement).value),
-                )
+            :model-value="filters.project"
+            :options="[
+                { value: '', label: 'Tous les projets' },
+                ...options.projects.map((project) => ({
+                    value: project.id,
+                    label: project.name,
+                })),
+            ]"
+            placeholder="Tous les projets"
+            search-placeholder="Rechercher un projet…"
+            @update:model-value="
+                set('project', number(String($event ?? '')))
             "
-        >
-            <option value="">Tous les projets</option>
-            <option
-                v-for="project in options.projects"
-                :key="project.id"
-                :value="project.id"
-            >
-                {{ project.name }}
-            </option>
-        </select>
+        />
 
-        <select
-            class="control w-auto"
+        <SearchableSelect
             aria-label="Membre"
-            :value="filters.member ?? ''"
-            @change="
-                set(
-                    'member',
-                    number(($event.target as HTMLSelectElement).value),
-                )
-            "
-        >
-            <option value="">Tout le monde</option>
-            <option
-                v-for="member in options.members"
-                :key="member.id"
-                :value="member.id"
-            >
-                {{ member.name }}
-            </option>
-        </select>
+            :model-value="filters.member"
+            :options="[
+                { value: '', label: 'Tout le monde' },
+                ...options.members.map((member) => ({
+                    value: member.id,
+                    label: member.name,
+                })),
+            ]"
+            placeholder="Tout le monde"
+            search-placeholder="Rechercher un membre…"
+            @update:model-value="set('member', number(String($event ?? '')))"
+        />
 
-        <select
-            class="control w-auto"
+        <SearchableSelect
             aria-label="Priorité"
-            :value="filters.priority ?? ''"
-            @change="
-                set(
-                    'priority',
-                    ($event.target as HTMLSelectElement).value || null,
-                )
+            :model-value="filters.priority"
+            :options="[
+                { value: '', label: 'Toutes priorités' },
+                ...options.priorities,
+            ]"
+            placeholder="Toutes priorités"
+            search-placeholder="Rechercher une priorité…"
+            @update:model-value="
+                set('priority', String($event ?? '') || null)
             "
-        >
-            <option value="">Toutes priorités</option>
-            <option
-                v-for="priority in options.priorities"
-                :key="priority.value"
-                :value="priority.value"
-            >
-                {{ priority.label }}
-            </option>
-        </select>
+        />
 
-        <select
-            class="control w-auto"
+        <SearchableSelect
             aria-label="Échéance"
-            :value="filters.due ?? ''"
-            @change="
-                set('due', ($event.target as HTMLSelectElement).value || null)
-            "
-        >
-            <option value="">Toutes échéances</option>
-            <option
-                v-for="due in options.due"
-                :key="due.value"
-                :value="due.value"
-            >
-                {{ due.label }}
-            </option>
-        </select>
+            :model-value="filters.due"
+            :options="[
+                { value: '', label: 'Toutes échéances' },
+                ...options.due,
+            ]"
+            placeholder="Toutes échéances"
+            search-placeholder="Rechercher une échéance…"
+            @update:model-value="set('due', String($event ?? '') || null)"
+        />
 
         <Button v-if="filtered" variant="ghost" size="sm" @click="reset"
             >Réinitialiser</Button

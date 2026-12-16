@@ -23,11 +23,13 @@ class RoleSeeder extends Seeder
         'Responsable' => [
             'members.view',
             'projects.view', 'projects.view-all', 'projects.create', 'projects.update', 'projects.manage-members',
+            'projects.review-leave',
             'tasks.view', 'tasks.create', 'tasks.update', 'tasks.delete', 'tasks.comment',
         ],
         'Contributeur' => [
             'members.view',
             'projects.view',
+            'projects.review-leave',
             'tasks.view', 'tasks.create', 'tasks.update', 'tasks.comment',
         ],
         'Observateur' => [
