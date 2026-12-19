@@ -23,6 +23,11 @@ Homestead.yaml
 npm-debug.log
 yarn-error.log
 /auth.json
+/projecttools
+/Conception
+/docs/Intervention
+.~lock.*
+/.github/skills/
 /.fleet
 /.idea
 /.nova

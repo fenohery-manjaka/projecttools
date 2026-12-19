@@ -8,4 +8,5 @@ enum AgendaItemType: string
     case Milestone = 'milestone';
     case ProjectEnd = 'project_end';
     case Leave = 'leave';
+    case Note = 'note';
 }

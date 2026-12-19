@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Modules\Projects;
 
+use App\Modules\Core\Actions\PostComment;
 use App\Modules\Core\Models\ActivityLog;
 use App\Modules\Projects\Enums\ProjectStatusCategory;
 use App\Modules\Projects\Models\Milestone;
@@ -61,6 +62,18 @@ class ProjectArchiveTest extends TestCase
             ->get(route('projects.index', ['status' => ['1']]))
             ->assertRedirect(route('projects.index'))
             ->assertSessionHasErrors('status');
+
+        $this->actingAs($user)
+            ->from(route('projects.index'))
+            ->get(route('projects.index', ['status' => 'abc']))
+            ->assertRedirect(route('projects.index'))
+            ->assertSessionHasErrors('status');
+
+        $this->actingAs($user)
+            ->from(route('projects.index'))
+            ->get(route('projects.index', ['status' => '999999']))
+            ->assertRedirect(route('projects.index'))
+            ->assertSessionHasErrors('status');
     }
 
     public function test_a_project_can_be_archived_and_unarchived_with_activity_entries(): void
@@ -108,5 +121,17 @@ class ProjectArchiveTest extends TestCase
         $project->update(['archived_at' => now()]);
 
         $this->delete(route('projects.unarchive', $project))->assertForbidden();
+    }
+
+    public function test_deleting_a_project_removes_comments_from_its_tasks(): void
+    {
+        $user = $this->userWithRole('Responsable');
+        $project = Project::factory()->withMember($user)->create();
+        $task = Task::factory()->for($project)->create();
+        $comment = app(PostComment::class)->handle($task, $user, 'À supprimer avec le projet', [], []);
+
+        $project->delete();
+
+        $this->assertModelMissing($comment);
     }
 }

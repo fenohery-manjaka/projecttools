@@ -26,7 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property int $id
- * @property int $project_id
+ * @property int|null $project_id
  * @property int|null $milestone_id
  * @property int $status_id
  * @property string $title
@@ -41,7 +41,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read bool $is_late
- * @property-read Project $project
+ * @property-read Project|null $project
  * @property-read TaskStatus $status
  */
 #[Fillable(['project_id', 'milestone_id', 'status_id', 'title', 'description', 'priority', 'due_on', 'estimate_hours', 'blocked_reason', 'position', 'completed_at', 'created_by'])]
@@ -59,7 +59,7 @@ class Task extends Model implements Commentable
 
     public function commentUrl(): string
     {
-        return route('tasks.show', $this);
+        return route('tasks.show', $this, absolute: false);
     }
 
     protected function casts(): array
@@ -150,14 +150,20 @@ class Task extends Model implements Commentable
     }
 
     /**
-     * Tasks of the projects the user may see, archived projects excluded.
+     * Tasks of the projects the user may see (archived excluded), plus personal tasks without a project.
      *
      * @param  Builder<self>  $query
      */
     #[Scope]
     protected function visibleTo(Builder $query, User $user): void
     {
-        $query->whereHas('project', fn (Builder $projects) => $projects->visibleTo($user)->whereNull('archived_at'));
+        $query->where(fn (Builder $visible) => $visible
+            ->whereHas('project', fn (Builder $projects) => $projects->visibleTo($user)->whereNull('archived_at'))
+            ->orWhere(fn (Builder $personal) => $personal
+                ->whereNull('project_id')
+                ->where(fn (Builder $owner) => $owner
+                    ->where('created_by', $user->id)
+                    ->orWhereHas('assignees', fn (Builder $assignees) => $assignees->whereKey($user->id)))));
     }
 
     /**

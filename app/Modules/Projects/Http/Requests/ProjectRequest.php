@@ -17,15 +17,17 @@ class ProjectRequest extends FormRequest
      */
     public function rules(): array
     {
+        $isCreating = $this->route('project') === null;
+
         return [
             'name' => ['required', 'string', 'max:120'],
-            'description' => ['nullable', 'string', 'max:2000'],
-            'objectives' => ['nullable', 'string', 'max:2000'],
+            'description' => [$isCreating ? 'required' : 'nullable', 'string', 'max:2000'],
+            'objectives' => [$isCreating ? 'required' : 'nullable', 'string', 'max:2000'],
             'status_id' => ['required', 'integer', Rule::exists('project_statuses', 'id')],
             'owner_id' => ['required', 'integer', Rule::exists('users', 'id')->whereNull('deactivated_at')],
             'color' => ['required', Rule::in(Project::COLORS)],
-            'starts_on' => ['nullable', 'date'],
-            'ends_on' => ['nullable', 'date', 'after_or_equal:starts_on'],
+            'starts_on' => [$isCreating ? 'required' : 'nullable', 'date'],
+            'ends_on' => [$isCreating ? 'required' : 'nullable', 'date', 'after_or_equal:starts_on'],
         ];
     }
 

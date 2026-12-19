@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import SearchableSelect from '@/components/SearchableSelect.vue';
@@ -14,17 +15,29 @@ const props = defineProps<
     }
 >();
 
+const page = usePage();
+const authUser = computed(() => page.props.auth.user);
+
 // Project and status drive other fields: milestones and assignees come from the
 // chosen project, and a "blocked" status asks for its reason.
-const projectId = ref(props.values.project_id);
-const milestoneId = ref<number | null>(props.values.milestone_id ?? null);
+const projectId = ref<number | string>(props.values.project_id ?? '');
+const milestoneId = ref<number | string>(props.values.milestone_id ?? '');
 const statusId = ref(props.values.status_id);
 const priority = ref(props.values.priority);
 const assigneeIds = ref<number[]>([...props.values.assignee_ids]);
 
 const project = computed(() =>
-    props.projects.find((p) => p.id === projectId.value),
+    props.projects.find((p) => String(p.id) === String(projectId.value)),
 );
+const availableAssignees = computed(() => {
+    if (project.value) {
+        return project.value.members;
+    }
+
+    return authUser.value
+        ? [{ id: authUser.value.id, name: authUser.value.name }]
+        : [];
+});
 const isBlocked = computed(
     () =>
         props.statuses.find((s) => s.id === statusId.value)?.category ===
@@ -32,10 +45,14 @@ const isBlocked = computed(
 );
 
 watch(projectId, () => {
-    const members = new Set(project.value?.members.map((m) => m.id));
-    assigneeIds.value = assigneeIds.value.filter((id) => members.has(id));
-    if (!project.value?.milestones.some((milestone) => milestone.id === milestoneId.value)) {
-        milestoneId.value = null;
+    const allowed = new Set(availableAssignees.value.map((m) => m.id));
+    assigneeIds.value = assigneeIds.value.filter((id) => allowed.has(id));
+    if (
+        !project.value?.milestones.some(
+            (milestone) => milestone.id === milestoneId.value,
+        )
+    ) {
+        milestoneId.value = '';
     }
 });
 </script>
@@ -60,9 +77,15 @@ watch(projectId, () => {
                 id="project_id"
                 v-model="projectId"
                 name="project_id"
-                :options="projects.map((project) => ({ value: project.id, label: project.name }))"
+                placeholder="Aucun (tâche personnelle)"
+                :options="[
+                    { value: '', label: 'Aucun (tâche personnelle)' },
+                    ...projects.map((project) => ({
+                        value: project.id,
+                        label: project.name,
+                    })),
+                ]"
                 search-placeholder="Rechercher un projet…"
-                required
             />
             <InputError :message="errors.project_id" />
         </div>
@@ -72,13 +95,15 @@ watch(projectId, () => {
                 id="milestone_id"
                 v-model="milestoneId"
                 name="milestone_id"
-                placeholder="Sélectionner un jalon…"
+                placeholder="Aucun"
                 search-placeholder="Rechercher un jalon…"
-                :options="(project?.milestones ?? []).map((milestone) => ({
-                    value: milestone.id,
-                    label: milestone.name,
-                }))"
-                :required="requiredFields"
+                :options="[
+                    { value: '', label: 'Aucun' },
+                    ...(project?.milestones ?? []).map((milestone) => ({
+                        value: milestone.id,
+                        label: milestone.name,
+                    })),
+                ]"
             />
             <InputError :message="errors.milestone_id" />
         </div>
@@ -88,7 +113,12 @@ watch(projectId, () => {
                 id="status_id"
                 v-model="statusId"
                 name="status_id"
-                :options="statuses.map((status) => ({ value: status.id, label: status.name }))"
+                :options="
+                    statuses.map((status) => ({
+                        value: status.id,
+                        label: status.name,
+                    }))
+                "
                 search-placeholder="Rechercher un statut…"
                 required
             />
@@ -135,14 +165,14 @@ watch(projectId, () => {
     <fieldset class="grid gap-2">
         <legend class="mb-2 text-sm font-medium">Responsables</legend>
         <p
-            v-if="!project || project.members.length === 0"
+            v-if="availableAssignees.length === 0"
             class="text-sm text-muted-foreground"
         >
             Aucun membre dans ce projet.
         </p>
         <div v-else class="flex flex-wrap gap-x-4 gap-y-2">
             <label
-                v-for="member in project.members"
+                v-for="member in availableAssignees"
                 :key="member.id"
                 class="flex items-center gap-2 text-sm"
             >
@@ -151,7 +181,6 @@ watch(projectId, () => {
                     type="checkbox"
                     name="assignee_ids[]"
                     :value="member.id"
-                    :required="requiredFields && assigneeIds.length === 0"
                     class="size-4 accent-brand"
                 />
                 {{ member.name }}
@@ -180,7 +209,6 @@ watch(projectId, () => {
             name="description"
             rows="4"
             class="control"
-            :required="requiredFields"
             :defaultValue="values.description ?? ''"
         />
         <InputError :message="errors.description" />

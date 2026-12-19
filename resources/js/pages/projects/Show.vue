@@ -58,6 +58,7 @@ const props = defineProps<{
 const creatingTask = ref(false);
 const selectedMemberId = ref<number | null>(null);
 const deleteDialogOpen = ref(false);
+const archiveDialogOpen = ref(false);
 const memberToRemoveId = ref<number | null>(null);
 const removeMemberDialogOpen = computed({
     get: () => memberToRemoveId.value !== null,
@@ -95,6 +96,11 @@ function archive() {
         return;
     }
 
+    archiveDialogOpen.value = true;
+}
+
+function confirmArchive() {
+    archiveDialogOpen.value = false;
     router.post(ProjectArchiveController.store.url(props.project.id));
 }
 
@@ -142,6 +148,12 @@ function confirmRemoveMember() {
             confirm-label="OK"
             @confirm="confirmRemoveMember"
         />
+        <ConfirmDialog
+            v-model:open="archiveDialogOpen"
+            description="Le projet passera en lecture seule."
+            title="Archiver ce projet ?"
+            @confirm="confirmArchive"
+        />
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div class="flex items-center gap-4">
                 <span
@@ -171,7 +183,9 @@ function confirmRemoveMember() {
                 </div>
             </div>
             <div class="flex gap-2">
-                <Button v-if="canEdit" @click="creatingTask = true"
+                <Button
+                    v-if="can.createTask && !project.archived_at"
+                    @click="creatingTask = true"
                     ><Plus />Nouvelle tâche</Button
                 >
                 <Button v-if="canEdit" variant="outline" as-child>
@@ -187,7 +201,7 @@ function confirmRemoveMember() {
         </div>
 
         <CreateTaskDialog
-            v-if="canEdit"
+            v-if="can.createTask && !project.archived_at"
             v-model:open="creatingTask"
             :options="taskForm"
         />
@@ -279,7 +293,12 @@ function confirmRemoveMember() {
                         class="flex-1"
                         placeholder="Sélectionner un membre…"
                         search-placeholder="Rechercher un membre…"
-                        :options="availableMembers.map((member) => ({ value: member.id, label: member.name }))"
+                        :options="
+                            availableMembers.map((member) => ({
+                                value: member.id,
+                                label: member.name,
+                            }))
+                        "
                     />
                     <Button
                         type="submit"

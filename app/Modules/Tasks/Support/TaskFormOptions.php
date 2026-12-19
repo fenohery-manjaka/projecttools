@@ -39,7 +39,7 @@ class TaskFormOptions
                 'project_id' => $projectId,
                 'status_id' => TaskStatus::todo()->id,
                 'priority' => TaskPriority::Normal->value,
-                'assignee_ids' => [],
+                'assignee_ids' => $projectId === null ? [$user->id] : [],
             ],
         ];
     }
@@ -51,17 +51,11 @@ class TaskFormOptions
      */
     private function projects(User $user, ?Project $alsoInclude): Collection
     {
-        $canCreate = $user->is_super_admin || $user->checkPermissionTo('tasks.create');
-
-        if (! $canCreate && $alsoInclude === null) {
-            return new Collection;
-        }
-
         return Project::query()
             ->visibleTo($user)
-            ->where(fn ($query) => $canCreate
-                ? $query->whereNull('archived_at')->when($alsoInclude, fn ($query, Project $project) => $query->orWhereKey($project->id))
-                : $query->whereKey($alsoInclude->id))
+            ->where(fn ($query) => $query
+                ->whereNull('archived_at')
+                ->when($alsoInclude, fn ($query, Project $project) => $query->orWhereKey($project->id)))
             ->with([
                 'members' => fn ($query) => $query->select('users.id', 'users.name')->whereNull('deactivated_at')->orderBy('name'),
                 'milestones:id,project_id,name,due_on',

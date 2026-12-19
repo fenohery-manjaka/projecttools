@@ -62,12 +62,18 @@ const emit = defineEmits<{
             </DropdownMenu>
         </div>
 
-        <p class="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+        <p
+            v-if="task.project"
+            class="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground"
+        >
             <span
                 class="size-2 shrink-0 rounded-full"
                 :style="{ backgroundColor: task.project.color }"
                 aria-hidden="true"
             /><span class="truncate">{{ task.project.name }}</span>
+        </p>
+        <p v-else class="mt-2 text-xs text-muted-foreground">
+            Tâche personnelle
         </p>
 
         <div class="mt-2.5 flex flex-wrap items-center gap-1.5">

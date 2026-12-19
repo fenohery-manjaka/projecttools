@@ -5,10 +5,10 @@
 | Every route declares its access check with ->can() — a test fails otherwise.
 */
 
-use App\Modules\Tasks\Http\Controllers\CommentController;
 use App\Modules\Tasks\Http\Controllers\MyTasksController;
 use App\Modules\Tasks\Http\Controllers\Settings\TaskStatusController as TaskStatusSettingsController;
 use App\Modules\Tasks\Http\Controllers\SubtaskController;
+use App\Modules\Tasks\Http\Controllers\TaskCommentController;
 use App\Modules\Tasks\Http\Controllers\TaskController;
 use App\Modules\Tasks\Http\Controllers\TaskMoveController;
 use App\Modules\Tasks\Http\Controllers\TaskScheduleController;
@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Route;
 // The project comes from the request, so TaskRequest checks "create" on it.
 Route::get('my-tasks', [MyTasksController::class, 'index'])->can('viewAny', Task::class)->name('tasks.mine');
 Route::get('tasks', [TaskController::class, 'index'])->can('viewAny', Task::class)->name('tasks.index');
-Route::post('tasks', [TaskController::class, 'store'])->can('viewAny', Task::class)->name('tasks.store');
+Route::post('tasks', [TaskController::class, 'store'])->can('createAny', Task::class)->name('tasks.store');
 
 // {task} is numeric, so "tasks/create" and friends answer 404 instead of 405.
 Route::where(['task' => '[0-9]+'])->group(function () {
@@ -31,9 +31,12 @@ Route::where(['task' => '[0-9]+'])->group(function () {
     Route::patch('tasks/{task}/move', [TaskMoveController::class, 'update'])->can('update', 'task')->name('tasks.move');
     Route::patch('tasks/{task}/schedule', [TaskScheduleController::class, 'update'])->can('update', 'task')->name('tasks.schedule');
     Route::delete('tasks/{task}', [TaskController::class, 'destroy'])->can('delete', 'task')->name('tasks.destroy');
-    Route::post('tasks/{task}/comments', [CommentController::class, 'store'])->can('comment', 'task')->name('tasks.comments.store');
+    Route::post('tasks/{task}/comments', [TaskCommentController::class, 'store'])->can('comment', 'task')->name('tasks.comments.store');
 
     Route::scopeBindings()->group(function () {
+        Route::delete('tasks/{task}/comments/{comment}', [TaskCommentController::class, 'destroy'])
+            ->can('deleteComment', ['task', 'comment'])
+            ->name('tasks.comments.destroy');
         Route::post('tasks/{task}/subtasks', [SubtaskController::class, 'store'])->can('update', 'task')->name('tasks.subtasks.store');
         Route::patch('tasks/{task}/subtasks/{subtask}', [SubtaskController::class, 'update'])->can('update', 'task')->name('tasks.subtasks.update');
         Route::delete('tasks/{task}/subtasks/{subtask}', [SubtaskController::class, 'destroy'])->can('update', 'task')->name('tasks.subtasks.destroy');

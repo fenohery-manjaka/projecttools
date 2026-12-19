@@ -64,6 +64,7 @@ function tick(done: boolean) {
                 >{{ task.title }}</Link
             >
             <span
+                v-if="task.project"
                 class="flex items-center gap-1.5 text-xs text-muted-foreground"
             >
                 <span
@@ -71,6 +72,9 @@ function tick(done: boolean) {
                     :style="{ backgroundColor: task.project.color }"
                     aria-hidden="true"
                 />{{ task.project.name }}
+            </span>
+            <span v-else class="text-xs text-muted-foreground">
+                Tâche personnelle
             </span>
         </div>
         <Badge

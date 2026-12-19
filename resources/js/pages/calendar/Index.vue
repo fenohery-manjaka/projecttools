@@ -2,7 +2,10 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ChevronLeft, ChevronRight } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import CalendarNoteController from '@/actions/App/Modules/Core/Http/Controllers/CalendarNoteController';
 import DayList from '@/components/calendar/DayList.vue';
+import CalendarNoteDialog from '@/components/calendar/CalendarNoteDialog.vue';
+import CalendarNoteDetailsDialog from '@/components/calendar/CalendarNoteDetailsDialog.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import MonthGrid from '@/components/calendar/MonthGrid.vue';
 import Heading from '@/components/Heading.vue';
@@ -11,22 +14,39 @@ import LeaveRequestDetailsDialog from '@/components/calendar/LeaveRequestDetails
 import { Button } from '@/components/ui/button';
 import LeaveRequestController from '@/actions/App/Modules/Projects/Http/Controllers/LeaveRequestController';
 import { index } from '@/routes/calendar';
+import { formatDate } from '@/lib/dates';
 
 type AgendaItem = {
     date: string;
     time: string | null;
-    type: 'task_due' | 'milestone' | 'project_end' | 'leave';
+    type: 'task_due' | 'milestone' | 'project_end' | 'leave' | 'note';
     label: string;
     url: string;
     color: string;
-    is_late: boolean;
-    is_done: boolean;
-    project_name: string;
-    task_id: number | null;
-    can_schedule: boolean;
-    leave_request_id: number | null;
+    isLate: boolean;
+    isDone: boolean;
+    projectName: string;
+    taskId: number | null;
+    canSchedule: boolean;
+    leaveRequestId: number | null;
+    noteId: number | null;
+    eventType: 'event' | 'leave' | 'other' | null;
+    noteData: CalendarNote | null;
     status: string | null;
-    user_name: string | null;
+    userName: string | null;
+};
+type CalendarNote = {
+    id: number;
+    date: string;
+    type: 'event' | 'leave' | 'other';
+    title: string;
+    body: string | null;
+    color: string;
+    recurrence: string;
+    recurrence_days: number | null;
+    recurrence_until: string | null;
+    reminder_minutes: number | null;
+    contacts: { name: string; email: string }[];
 };
 type LeaveRequest = {
     id: number;
@@ -52,12 +72,14 @@ type Day = {
     is_current_month: boolean;
     is_today: boolean;
     is_busy: boolean;
-    items: AgendaItem[];
     all_items: AgendaItem[];
 };
 const props = defineProps<{
     month: string;
     month_label: string;
+    previous_month: string;
+    next_month: string;
+    current_month: string;
     days: Day[];
     late: AgendaItem[];
     upcoming: AgendaItem[];
@@ -67,15 +89,19 @@ const props = defineProps<{
 defineOptions({
     layout: { breadcrumbs: [{ title: 'Calendrier', href: index() }] },
 });
-const date = computed(() => new Date(`${props.month}-01T00:00:00`));
 const monthUrl = (offset: number) => {
-    const next = new Date(date.value);
-    next.setMonth(next.getMonth() + offset);
-    return index({ query: { month: next.toISOString().slice(0, 7) } });
+    return index({
+        query: { month: offset < 0 ? props.previous_month : props.next_month },
+    });
 };
-const todayUrl = () =>
-    index({ query: { month: new Date().toISOString().slice(0, 7) } });
+const todayUrl = () => index({ query: { month: props.current_month } });
 const leaveDialogOpen = ref(false);
+const noteDialogOpen = ref(false);
+const noteDate = ref(props.current_month + '-01');
+const noteDetailsOpen = ref(false);
+const selectedNote = ref<CalendarNote | null>(null);
+const noteDeleteConfirmOpen = ref(false);
+const noteToDelete = ref<CalendarNote | null>(null);
 const leaveDetailsOpen = ref(false);
 const selectedLeaveRequest = ref<LeaveRequest | null>(null);
 const editingLeaveRequest = ref<LeaveRequest | null>(null);
@@ -97,6 +123,39 @@ const openLeaveDetails = (leaveRequestId: number) => {
 const openNewLeaveRequest = () => {
     editingLeaveRequest.value = null;
     leaveDialogOpen.value = true;
+};
+const openNewNote = (date: string = new Date().toISOString().slice(0, 10)) => {
+    selectedNote.value = null;
+    noteDate.value = date;
+    noteDialogOpen.value = true;
+};
+const openNoteDetails = (note: CalendarNote) => {
+    selectedNote.value = note;
+    noteDetailsOpen.value = true;
+};
+const editNote = (note: CalendarNote) => {
+    selectedNote.value = note;
+    noteDate.value = note.date;
+    noteDialogOpen.value = true;
+};
+const requestDeleteNote = (note: CalendarNote) => {
+    noteToDelete.value = note;
+    noteDeleteConfirmOpen.value = true;
+};
+const confirmDeleteNote = () => {
+    if (noteToDelete.value === null) {
+        return;
+    }
+
+    const noteId = noteToDelete.value.id;
+    router.delete(CalendarNoteController.destroy.url(noteId), {
+        preserveScroll: true,
+        onSuccess: () => {
+            noteDeleteConfirmOpen.value = false;
+            noteToDelete.value = null;
+            selectedNote.value = null;
+        },
+    });
 };
 const editLeaveRequest = (leaveRequest: LeaveRequest) => {
     editingLeaveRequest.value = leaveRequest;
@@ -165,10 +224,10 @@ const leaveStatusLabel: Record<LeaveRequest['status'], string> = {
             {{ month_label }}
         </h2>
         <div class="hidden sm:block">
-            <MonthGrid :days="days" @select-leave="openLeaveDetails" />
+            <MonthGrid :days="days" @select-leave="openLeaveDetails" @select-date="openNewNote" @select-note="openNoteDetails" />
         </div>
         <div class="sm:hidden">
-            <DayList :days="days" @select-leave="openLeaveDetails" />
+            <DayList :days="days" @select-leave="openLeaveDetails" @select-date="openNewNote" @select-note="openNoteDetails" />
         </div>
         <section class="rounded-2xl border border-border bg-card p-5">
             <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -272,11 +331,11 @@ const leaveStatusLabel: Record<LeaveRequest['status'], string> = {
                         <button
                             v-if="
                                 item.type === 'leave' &&
-                                item.leave_request_id !== null
+                                item.leaveRequestId !== null
                             "
                             type="button"
                             class="min-w-0 truncate text-left text-sm font-medium hover:underline"
-                            @click="openLeaveDetails(item.leave_request_id)"
+                            @click="openLeaveDetails(item.leaveRequestId)"
                         >
                             {{ item.label }}</button
                         ><Link
@@ -287,7 +346,7 @@ const leaveStatusLabel: Record<LeaveRequest['status'], string> = {
                         ><time
                             :datetime="item.date"
                             class="shrink-0 text-xs text-muted-foreground"
-                            >{{ item.date }}</time
+                            >{{ formatDate(item.date) }}</time
                         >
                     </li>
                 </ul>
@@ -306,11 +365,11 @@ const leaveStatusLabel: Record<LeaveRequest['status'], string> = {
                         <button
                             v-if="
                                 item.type === 'leave' &&
-                                item.leave_request_id !== null
+                                item.leaveRequestId !== null
                             "
                             type="button"
                             class="min-w-0 truncate text-left text-sm font-medium hover:underline"
-                            @click="openLeaveDetails(item.leave_request_id)"
+                            @click="openLeaveDetails(item.leaveRequestId)"
                         >
                             {{ item.label }}</button
                         ><Link
@@ -321,7 +380,7 @@ const leaveStatusLabel: Record<LeaveRequest['status'], string> = {
                         ><time
                             :datetime="item.date"
                             class="shrink-0 text-xs text-muted-foreground"
-                            >{{ item.date }}</time
+                            >{{ formatDate(item.date) }}</time
                         >
                     </li>
                 </ul>
@@ -332,6 +391,15 @@ const leaveStatusLabel: Record<LeaveRequest['status'], string> = {
         v-model:open="leaveDialogOpen"
         :projects="leaveProjects"
         :request="editingLeaveRequest"
+    />
+    <CalendarNoteDialog v-model:open="noteDialogOpen" :date="noteDate" :note="selectedNote" />
+    <CalendarNoteDetailsDialog v-model:open="noteDetailsOpen" :note="selectedNote" @edit="editNote" @delete="requestDeleteNote" />
+    <ConfirmDialog
+        v-model:open="noteDeleteConfirmOpen"
+        title="Supprimer cette note ?"
+        description="Cette note et ses rappels seront définitivement supprimés."
+        confirm-label="Supprimer"
+        @confirm="confirmDeleteNote"
     />
     <LeaveRequestDetailsDialog
         v-model:open="leaveDetailsOpen"

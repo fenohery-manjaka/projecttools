@@ -7,13 +7,16 @@ use App\Modules\Core\Agenda\AgendaItem;
 use App\Modules\Core\Agenda\AgendaItemType;
 use App\Modules\Core\Agenda\AttentionItem;
 use App\Modules\Core\Agenda\Severity;
+use App\Modules\Core\Models\Comment;
 use App\Modules\Core\Module;
 use App\Modules\Core\Navigation\NavigationGroup;
 use App\Modules\Core\Navigation\NavigationItem;
+use App\Modules\Projects\Models\Project;
 use App\Modules\Tasks\Enums\TaskStatusCategory;
 use App\Modules\Tasks\Models\Task;
 use App\Modules\Tasks\Models\TaskStatus;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 class TasksModule extends Module
 {
@@ -60,20 +63,33 @@ class TasksModule extends Module
     {
         return array_values(Task::query()
             ->visibleTo($user)
-            ->whereBetween('due_on', [$from->toDateString(), $to->toDateString()])
+            ->whereDate('due_on', '>=', $from)
+            ->whereDate('due_on', '<=', $to)
             ->with(['project:id,name,color', 'status'])
             ->orderBy('due_on')
             ->orderBy('id')
             ->get()
             ->map(fn (Task $task): AgendaItem => new AgendaItem(
                 $task->due_on->toDateString(), null, AgendaItemType::TaskDue,
-                $task->title, route('tasks.show', $task), $task->project->color,
-                $task->is_late, $task->isDone(), $task->project->name,
+                $task->title, route('tasks.show', $task), $task->project->color ?? '#64748b',
+                ! $task->isDone() && $task->due_on->lt(today()), $task->isDone(), $task->project->name ?? 'Tâche personnelle',
                 taskId: $task->id,
                 canSchedule: ! $task->isDone() && $user->can('update', $task),
             ))
             ->values()
             ->all());
+    }
+
+    public function boot(): void
+    {
+        Relation::morphMap(['task' => Task::class]);
+
+        Project::deleting(function (Project $project): void {
+            Comment::query()
+                ->where('commentable_type', (new Task)->getMorphClass())
+                ->whereIn('commentable_id', $project->tasks()->select('id'))
+                ->delete();
+        });
     }
 
     /**
@@ -107,7 +123,7 @@ class TasksModule extends Module
                     label: $task->title,
                     detail: $blocked ? (string) $task->blocked_reason : '',
                     url: route('tasks.show', $task),
-                    projectName: $task->project->name,
+                    projectName: $task->project->name ?? 'Tâche personnelle',
                     kind: $blocked ? 'blocked' : 'late',
                     daysLate: $daysLate,
                     assignees: $blocked ? [] : array_values($task->assignees->map(fn (User $assignee): string => $assignee->name)->all()),

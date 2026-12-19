@@ -19,7 +19,9 @@ class TaskPresenter
         return [
             'id' => $task->id,
             'title' => $task->title,
-            'project' => ['id' => $task->project->id, 'name' => $task->project->name, 'color' => $task->project->color],
+            'project' => $task->project === null
+                ? null
+                : ['id' => $task->project->id, 'name' => $task->project->name, 'color' => $task->project->color],
             'status' => $task->status->toSummary(),
             'priority' => ['value' => $task->priority->value, 'label' => $task->priority->label()],
             'assignees' => $task->assignees->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name])->values()->all(),

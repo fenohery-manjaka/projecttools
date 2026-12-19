@@ -25,11 +25,7 @@ const open = defineModel<boolean>('open', { default: false });
         :options="options"
         v-slot="{ options: form }"
     >
-        <p v-if="form.projects.length === 0" class="empty-state">
-            Aucun projet où vous pouvez créer une tâche.
-        </p>
         <Form
-            v-else
             v-bind="TaskController.store.form()"
             :options="{ preserveScroll: true }"
             class="space-y-5"

@@ -81,7 +81,7 @@ class TaskController extends Controller
             ],
             'statuses' => TaskStatus::query()->ordered()->get()->map(fn (TaskStatus $status): array => $status->toSummary()),
             'can' => [
-                'create' => $user->is_super_admin || $user->checkPermissionTo('tasks.create'),
+                'create' => $user->can('createAny', Task::class),
                 'update' => $user->is_super_admin || $user->checkPermissionTo('tasks.update'),
             ],
             'taskForm' => Inertia::optional(fn (): array => $taskFormOptions->for($user, $filters['project'] !== null ? Project::query()->find($filters['project']) : null)),
@@ -117,12 +117,14 @@ class TaskController extends Controller
             'subtasks',
         ]);
 
-        $mentionable = $task->project->members
-            ->push($task->project->owner)
-            ->filter(fn (User $member): bool => $member->deactivated_at === null)
-            ->unique('id')
-            ->sortBy('name')
-            ->values();
+        $mentionable = $task->project === null
+            ? collect()
+            : $task->project->members
+                ->push($task->project->owner)
+                ->filter(fn (User $member): bool => $member->deactivated_at === null && $member->id !== $user->id)
+                ->unique('id')
+                ->sortBy('name')
+                ->values();
 
         return Inertia::render('tasks/Show', [
             'task' => [
@@ -149,6 +151,8 @@ class TaskController extends Controller
                 'update' => $user->can('update', $task),
                 'delete' => $user->can('delete', $task),
                 'comment' => $user->can('comment', $task),
+                'deleteComment' => $task->comments->contains(fn ($comment): bool => $comment->user_id === $user->id)
+                    || $user->can('update', $task),
             ],
             'comments' => $task->comments->map(fn ($comment): array => [
                 'id' => $comment->id,
@@ -158,6 +162,7 @@ class TaskController extends Controller
                     'id' => $comment->author->id,
                     'name' => $comment->author->name,
                 ],
+                'can_delete' => $comment->user_id === $user->id || $user->can('update', $task),
             ]),
             'mentionable' => $mentionable->map(fn (User $member): array => [
                 'id' => $member->id,
@@ -223,6 +228,8 @@ class TaskController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Tâche supprimée.']);
 
-        return to_route('projects.show', $project);
+        return $project !== null
+            ? to_route('projects.show', $project)
+            : to_route('tasks.index');
     }
 }

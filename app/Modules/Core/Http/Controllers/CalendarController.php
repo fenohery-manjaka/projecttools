@@ -26,7 +26,6 @@ class CalendarController extends Controller
         $monthStart = CarbonImmutable::today()
             ->setDate((int) substr($month, 0, 4), (int) substr($month, 5, 2), 1)
             ->startOfMonth();
-        CarbonImmutable::setLocale('fr');
         $gridStart = $monthStart->startOfWeek(CarbonInterface::MONDAY);
         $gridEnd = $monthStart->endOfMonth()->endOfWeek(CarbonInterface::SUNDAY);
         $agenda = $modules->agendaFor($user, $gridStart, $gridEnd);
@@ -41,7 +40,6 @@ class CalendarController extends Controller
                 'is_current_month' => $date->format('Y-m') === $month,
                 'is_today' => $date->isToday(),
                 'is_busy' => $dayItems->where('isDone', false)->count() >= 4,
-                'items' => $dayItems->take(3)->map($this->serializeAgendaItem(...))->values()->all(),
                 'all_items' => $dayItems->map($this->serializeAgendaItem(...))->values()->all(),
             ];
         }
@@ -98,7 +96,10 @@ class CalendarController extends Controller
 
         return Inertia::render('calendar/Index', [
             'month' => $month,
-            'month_label' => $monthStart->translatedFormat('F Y'),
+            'month_label' => $monthStart->settings(['locale' => 'fr'])->translatedFormat('F Y'),
+            'previous_month' => $monthStart->subMonth()->format('Y-m'),
+            'next_month' => $monthStart->addMonth()->format('Y-m'),
+            'current_month' => CarbonImmutable::today()->format('Y-m'),
             'days' => $days,
             'late' => $late->map($this->serializeAgendaItem(...))->values()->all(),
             'upcoming' => $upcoming->map($this->serializeAgendaItem(...))->values()->all(),
@@ -169,21 +170,6 @@ class CalendarController extends Controller
     /** @return array<string, mixed> */
     private function serializeAgendaItem(AgendaItem $item): array
     {
-        return [
-            'date' => $item->date,
-            'time' => $item->time,
-            'type' => $item->type->value,
-            'label' => $item->label,
-            'url' => $item->url,
-            'color' => $item->color,
-            'is_late' => $item->isLate,
-            'is_done' => $item->isDone,
-            'project_name' => $item->projectName,
-            'task_id' => $item->taskId,
-            'can_schedule' => $item->canSchedule,
-            'leave_request_id' => $item->leaveRequestId,
-            'status' => $item->status,
-            'user_name' => $item->userName,
-        ];
+        return $item->toArray();
     }
 }

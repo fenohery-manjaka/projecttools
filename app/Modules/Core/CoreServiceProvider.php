@@ -4,6 +4,7 @@ namespace App\Modules\Core;
 
 use App\Models\User;
 use App\Modules\Core\Console\MakeSuperAdmin;
+use App\Modules\Core\Console\SendCalendarNoteReminders;
 use App\Modules\Core\Console\SyncPermissions;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Gate;
@@ -30,7 +31,7 @@ class CoreServiceProvider extends ServiceProvider
         }
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SyncPermissions::class, MakeSuperAdmin::class]);
+            $this->commands([SyncPermissions::class, MakeSuperAdmin::class, SendCalendarNoteReminders::class]);
         }
     }
 

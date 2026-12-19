@@ -6,6 +6,7 @@
 */
 
 use App\Modules\Core\Http\Controllers\CalendarController;
+use App\Modules\Core\Http\Controllers\CalendarNoteController;
 use App\Modules\Core\Http\Controllers\Settings\MemberController;
 use App\Modules\Core\Http\Controllers\Settings\ModuleController;
 use App\Modules\Core\Http\Controllers\Settings\RoleController;
@@ -16,6 +17,18 @@ use Illuminate\Support\Facades\Route;
 Route::get('calendar', [CalendarController::class, 'index'])
     ->can('viewAny', Project::class)
     ->name('calendar.index');
+
+Route::post('calendar/notes', [CalendarNoteController::class, 'store'])
+    ->can('viewAny', Project::class)
+    ->name('calendar.notes.store');
+
+Route::patch('calendar/notes/{calendarNote}', [CalendarNoteController::class, 'update'])
+    ->can('update', 'calendarNote')
+    ->name('calendar.notes.update');
+
+Route::delete('calendar/notes/{calendarNote}', [CalendarNoteController::class, 'destroy'])
+    ->can('delete', 'calendarNote')
+    ->name('calendar.notes.destroy');
 
 Route::prefix('settings')->name('settings.')->group(function () {
     Route::middleware('can:administer')->group(function () {

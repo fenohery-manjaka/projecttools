@@ -77,9 +77,10 @@ class TaskTest extends TestCase
             ->assertSessionHasErrors(['assignee_ids', 'milestone_id']);
     }
 
-    public function test_creating_a_task_requires_all_creation_fields(): void
+    public function test_creating_a_task_requires_due_date_and_estimate(): void
     {
         $this->actingAs($this->contributor)
+            ->from(route('projects.show', $this->project))
             ->post(route('tasks.store'), $this->payload([
                 'milestone_id' => null,
                 'assignee_ids' => [],
@@ -87,13 +88,50 @@ class TaskTest extends TestCase
                 'estimate_hours' => null,
                 'description' => '',
             ]))
-            ->assertSessionHasErrors([
-                'milestone_id',
-                'assignee_ids',
-                'due_on',
-                'estimate_hours',
-                'description',
-            ]);
+            ->assertSessionHasErrors(['due_on', 'estimate_hours']);
+    }
+
+    public function test_any_project_member_without_task_permissions_can_create_a_task(): void
+    {
+        $memberWithoutRole = User::factory()->create();
+        $this->project->members()->attach($memberWithoutRole);
+
+        $this->actingAs($memberWithoutRole)
+            ->from(route('projects.show', $this->project))
+            ->post(route('tasks.store'), $this->payload())
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('projects.show', $this->project));
+    }
+
+    public function test_any_user_can_create_a_personal_task_without_a_project(): void
+    {
+        $userWithoutProjects = User::factory()->create();
+
+        $this->actingAs($userWithoutProjects)
+            ->from(route('dashboard'))
+            ->post(route('tasks.store'), [
+                'title' => 'Tâche personnelle',
+                'project_id' => null,
+                'status_id' => TaskStatus::todo()->id,
+                'priority' => 'normal',
+                'due_on' => '2026-12-20',
+                'estimate_hours' => '2',
+                'assignee_ids' => [$userWithoutProjects->id],
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('dashboard'));
+
+        $task = Task::query()->where('title', 'Tâche personnelle')->firstOrFail();
+        $this->assertNull($task->project_id);
+        $this->assertSame($userWithoutProjects->id, $task->created_by);
+        $this->assertTrue($userWithoutProjects->can('view', $task));
+        $this->assertTrue($userWithoutProjects->can('update', $task));
+        $this->assertTrue($userWithoutProjects->can('delete', $task));
+        $this->assertFalse($this->contributor->can('view', $task));
+
+        $this->actingAs($userWithoutProjects)
+            ->get(route('tasks.show', $task))
+            ->assertOk();
     }
 
     public function test_a_blocked_status_needs_a_reason_on_the_server(): void
@@ -153,7 +191,7 @@ class TaskTest extends TestCase
         $this->assertTrue(ActivityLog::query()->where('description', 'like', '%a supprimé la tâche%')->exists());
     }
 
-    public function test_an_observer_reads_but_cannot_change_and_an_outsider_cannot_read(): void
+    public function test_an_observer_reads_but_can_create_and_cannot_edit(): void
     {
         $observer = $this->userWithRole('Observateur');
         $this->project->members()->attach($observer);
@@ -163,7 +201,14 @@ class TaskTest extends TestCase
         $this->assertFalse($props['can']['update']);
         $this->actingAs($observer)->get(route('tasks.edit', $task))->assertForbidden();
         $this->actingAs($observer)->put(route('tasks.update', $task), $this->payload())->assertForbidden();
-        $this->actingAs($observer)->post(route('tasks.store'), $this->payload())->assertForbidden();
+        $milestone = Milestone::factory()->for($this->project)->create();
+        $this->actingAs($observer)
+            ->from(route('projects.show', $this->project))
+            ->post(route('tasks.store'), $this->payload([
+                'milestone_id' => $milestone->id,
+                'assignee_ids' => [$observer->id],
+            ]))
+            ->assertRedirect(route('projects.show', $this->project));
 
         $this->actingAs($this->userWithRole('Contributeur'))->get(route('tasks.show', $task))->assertForbidden();
     }

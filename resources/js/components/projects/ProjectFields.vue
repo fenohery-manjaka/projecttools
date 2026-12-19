@@ -26,6 +26,7 @@ export type ProjectFormOptions = {
 const props = defineProps<
     ProjectFormOptions & {
         errors: Record<string, string | undefined>;
+        requiredFields?: boolean;
     }
 >();
 const statusId = ref(props.values.status_id);
@@ -47,6 +48,7 @@ const ownerId = ref(props.values.owner_id);
             rows="3"
             class="control"
             :defaultValue="values.description ?? ''"
+            :required="requiredFields"
         />
         <InputError :message="errors.description" />
     </div>
@@ -59,6 +61,7 @@ const ownerId = ref(props.values.owner_id);
             rows="3"
             class="control"
             :defaultValue="values.objectives ?? ''"
+            :required="requiredFields"
         />
         <InputError :message="errors.objectives" />
     </div>
@@ -72,6 +75,7 @@ const ownerId = ref(props.values.owner_id);
                 name="status_id"
                 :options="statuses.map((status) => ({ value: status.id, label: status.name }))"
                 search-placeholder="Rechercher un statut…"
+                :required="requiredFields"
             />
             <InputError :message="errors.status_id" />
         </div>
@@ -83,6 +87,7 @@ const ownerId = ref(props.values.owner_id);
                 name="owner_id"
                 :options="owners.map((owner) => ({ value: owner.id, label: owner.name }))"
                 search-placeholder="Rechercher un responsable…"
+                :required="requiredFields"
             />
             <InputError :message="errors.owner_id" />
         </div>
@@ -93,6 +98,7 @@ const ownerId = ref(props.values.owner_id);
                 name="starts_on"
                 type="date"
                 :default-value="values.starts_on ?? ''"
+                :required="requiredFields"
             />
             <InputError :message="errors.starts_on" />
         </div>
@@ -103,6 +109,7 @@ const ownerId = ref(props.values.owner_id);
                 name="ends_on"
                 type="date"
                 :default-value="values.ends_on ?? ''"
+                :required="requiredFields"
             />
             <InputError :message="errors.ends_on" />
         </div>
@@ -122,6 +129,7 @@ const ownerId = ref(props.values.owner_id);
                     name="color"
                     :value="color"
                     :checked="color === values.color"
+                    :required="requiredFields && color === colors[0]"
                     class="peer sr-only"
                 />
                 <span

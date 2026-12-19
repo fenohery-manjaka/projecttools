@@ -48,7 +48,7 @@ class MyTasksController extends Controller
             ],
             'tickStatuses' => $canTick ? ['done' => TaskStatus::done()->id, 'todo' => TaskStatus::todo()->id] : null,
             'can' => [
-                'create' => $user->is_super_admin || $user->checkPermissionTo('tasks.create'),
+                'create' => $user->can('createAny', Task::class),
             ],
             'taskForm' => Inertia::optional(fn (): array => $taskFormOptions->for($user)),
         ]);

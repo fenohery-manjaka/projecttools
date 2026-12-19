@@ -35,6 +35,7 @@ const open = defineModel<boolean>('open', { default: false });
                 :colors="form.colors"
                 :owners="form.owners"
                 :errors="errors"
+                required-fields
             />
             <div class="flex justify-end gap-2">
                 <Button type="button" variant="outline" @click="open = false"

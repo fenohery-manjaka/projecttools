@@ -48,7 +48,7 @@ class DashboardTest extends TestCase
         $this->assertSame([], $props['myTasks']);
         $this->assertSame([], $props['agenda']);
         $this->assertSame(0, $props['inProgressProjects']);
-        $this->assertFalse($props['can']['createTask']);
+        $this->assertTrue($props['can']['createTask']);
     }
 
     public function test_summary_matches_blocked_and_late_attention_items(): void
@@ -76,16 +76,16 @@ class DashboardTest extends TestCase
         $this->assertSame([$user->name], $late['assignees']);
     }
 
-    public function test_new_task_permission_controls_the_dashboard_button(): void
+    public function test_every_authenticated_user_sees_the_new_task_button_on_the_dashboard(): void
     {
-        $allowed = $this->userWithPermissions('projects.view', 'tasks.view', 'tasks.create');
-        $denied = $this->userWithPermissions('projects.view', 'tasks.view');
+        $withPermission = $this->userWithPermissions('projects.view', 'tasks.view', 'tasks.create');
+        $withoutPermission = $this->userWithPermissions('projects.view', 'tasks.view');
 
-        $allowedProps = $this->actingAs($allowed)->get(route('dashboard'))->assertOk()->viewData('page')['props'];
-        $deniedProps = $this->actingAs($denied)->get(route('dashboard'))->assertOk()->viewData('page')['props'];
+        $allowedProps = $this->actingAs($withPermission)->get(route('dashboard'))->assertOk()->viewData('page')['props'];
+        $otherProps = $this->actingAs($withoutPermission)->get(route('dashboard'))->assertOk()->viewData('page')['props'];
 
         $this->assertTrue($allowedProps['can']['createTask']);
-        $this->assertFalse($deniedProps['can']['createTask']);
+        $this->assertTrue($otherProps['can']['createTask']);
     }
 
     public function test_active_project_count_excludes_archived_and_invisible_projects(): void

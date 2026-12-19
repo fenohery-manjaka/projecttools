@@ -45,6 +45,22 @@ class ProjectTest extends TestCase
             ->assertSessionHasErrors(['ends_on', 'color', 'status_id']);
     }
 
+    public function test_creating_a_project_requires_every_form_field(): void
+    {
+        $this->actingAs($this->userWithRole('Responsable'))
+            ->post(route('projects.store'), [])
+            ->assertSessionHasErrors([
+                'name',
+                'description',
+                'objectives',
+                'status_id',
+                'owner_id',
+                'color',
+                'starts_on',
+                'ends_on',
+            ]);
+    }
+
     public function test_creation_happens_in_a_dialog_of_the_list_whose_options_load_on_demand(): void
     {
         $user = $this->userWithRole('Responsable');

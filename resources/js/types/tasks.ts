@@ -6,7 +6,7 @@ import type { Status } from './statuses';
 export type TaskSummary = {
     id: number;
     title: string;
-    project: { id: number; name: string; color: string };
+    project: { id: number; name: string; color: string } | null;
     status: Status;
     priority: { value: string; label: string };
     assignees: { id: number; name: string }[];

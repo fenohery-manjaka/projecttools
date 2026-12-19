@@ -22,7 +22,7 @@ class TaskAgendaTest extends TestCase
 {
     use InteractsWithModules, RefreshDatabase;
 
-    public function test_agenda_includes_only_open_due_tasks_in_the_period_for_visible_projects(): void
+    public function test_agenda_includes_due_tasks_in_the_period_for_visible_projects(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-25 12:00'));
         $user = User::factory()->create(['name' => 'Tojo']);
@@ -37,7 +37,33 @@ class TaskAgendaTest extends TestCase
 
         $items = app(TasksModule::class)->agenda($user, CarbonImmutable::today(), CarbonImmutable::today()->addDays(14));
 
-        $this->assertSame(['Échéance visible'], array_map(fn ($item): string => $item->label, $items));
+        $this->assertSame(['Échéance visible', 'Tâche terminée'], array_map(fn ($item): string => $item->label, $items));
+        $this->assertFalse($items[0]->isDone);
+        $this->assertTrue($items[1]->isDone);
+    }
+
+    public function test_a_late_task_is_marked_late_in_the_agenda(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-25 12:00'));
+        $user = User::factory()->create();
+        $project = Project::factory()->withMember($user)->create();
+        Task::factory()->for($project)->dueOn('2026-11-24')->create(['title' => 'En retard']);
+
+        $items = app(TasksModule::class)->agenda($user, CarbonImmutable::today()->subDay(), CarbonImmutable::today());
+
+        $this->assertTrue($items[0]->isLate);
+    }
+
+    public function test_a_task_due_on_the_last_day_of_the_period_is_included(): void
+    {
+        $user = User::factory()->create();
+        $project = Project::factory()->withMember($user)->create();
+        $lastDay = CarbonImmutable::parse('2026-12-31');
+        Task::factory()->for($project)->dueOn($lastDay->toDateString())->create(['title' => 'Dernier jour']);
+
+        $items = app(TasksModule::class)->agenda($user, $lastDay->subDays(14), $lastDay);
+
+        $this->assertSame(['Dernier jour'], array_map(fn ($item): string => $item->label, $items));
     }
 
     public function test_attention_includes_block_reason_and_late_days_with_assignees(): void
@@ -121,7 +147,7 @@ class TaskAgendaTest extends TestCase
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-25 12:00'));
         $user = User::factory()->create();
-        $project = Project::factory()->withMember($user)->create(['ends_on' => '2026-12-02']);
+        $project = Project::factory()->withMember($user)->create(['ends_on' => '2026-12-09']);
         Milestone::factory()->for($project)->create(['name' => 'Jalon', 'due_on' => '2026-11-29']);
         Task::factory()->for($project)->dueOn('2026-11-27')->create(['title' => 'Échéance']);
 

@@ -21,14 +21,14 @@ class TaskPolicyTest extends TestCase
         $this->seedRoles();
     }
 
-    public function test_a_missing_permission_refuses_even_on_a_visible_project(): void
+    public function test_a_missing_permission_refuses_view_and_update_but_allows_create_on_a_visible_project(): void
     {
         $user = $this->userWithPermissions('projects.view');
         $task = Task::factory()->for(Project::factory()->withMember($user))->create();
 
         $this->assertFalse($user->can('view', $task));
         $this->assertFalse($user->can('update', $task));
-        $this->assertFalse($user->can('create', [Task::class, $task->project]));
+        $this->assertTrue($user->can('create', [Task::class, $task->project]));
     }
 
     public function test_the_permission_on_an_invisible_project_refuses(): void
@@ -67,7 +67,7 @@ class TaskPolicyTest extends TestCase
             'Administrateur' => ['tasks.comment', 'tasks.create', 'tasks.delete', 'tasks.update', 'tasks.view'],
             'Responsable' => ['tasks.comment', 'tasks.create', 'tasks.delete', 'tasks.update', 'tasks.view'],
             'Contributeur' => ['tasks.comment', 'tasks.create', 'tasks.update', 'tasks.view'],
-            'Observateur' => ['tasks.comment', 'tasks.view'],
+            'Observateur' => ['tasks.comment', 'tasks.create', 'tasks.view'],
         ];
 
         foreach ($expected as $role => $permissions) {

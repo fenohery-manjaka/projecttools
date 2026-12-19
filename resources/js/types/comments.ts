@@ -3,6 +3,7 @@ export interface Comment {
     body: string;
     created_at: string;
     author: { id: number; name: string } | null;
+    can_delete?: boolean;
 }
 
 export interface MentionableUser {

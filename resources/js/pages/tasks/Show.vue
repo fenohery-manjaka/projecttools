@@ -16,8 +16,11 @@ import { Button } from '@/components/ui/button';
 import { formatDate } from '@/lib/dates';
 import { priorityTone } from '@/lib/tones';
 import { index as projectsIndex, show as showProject } from '@/routes/projects';
-import { store as storeComment } from '@/routes/tasks/comments';
-import { edit, show } from '@/routes/tasks';
+import {
+    destroy as destroyComment,
+    store as storeComment,
+} from '@/routes/tasks/comments';
+import { edit, index as tasksIndex, show } from '@/routes/tasks';
 import type { Status, TaskSummary } from '@/types';
 import type { Comment, MentionableUser } from '@/types/comments';
 
@@ -35,7 +38,12 @@ type Task = TaskSummary & {
 const props = defineProps<{
     task: Task;
     statuses: Status[];
-    can: { update: boolean; delete: boolean; comment: boolean };
+    can: {
+        update: boolean;
+        delete: boolean;
+        comment: boolean;
+        deleteComment: boolean;
+    };
     comments: Comment[];
     mentionable: MentionableUser[];
 }>();
@@ -44,14 +52,19 @@ const deleteDialogOpen = ref(false);
 
 watchEffect(() => {
     setLayoutProps({
-        breadcrumbs: [
-            { title: 'Projets', href: projectsIndex() },
-            {
-                title: props.task.project.name,
-                href: showProject(props.task.project.id),
-            },
-            { title: props.task.title, href: show(props.task.id) },
-        ],
+        breadcrumbs: props.task.project
+            ? [
+                  { title: 'Projets', href: projectsIndex() },
+                  {
+                      title: props.task.project.name,
+                      href: showProject(props.task.project.id),
+                  },
+                  { title: props.task.title, href: show(props.task.id) },
+              ]
+            : [
+                  { title: 'Tâches', href: tasksIndex() },
+                  { title: props.task.title, href: show(props.task.id) },
+              ],
     });
 });
 
@@ -72,6 +85,7 @@ function confirmDestroy() {
         <div class="flex flex-wrap items-start justify-between gap-4">
             <div class="space-y-2">
                 <Link
+                    v-if="task.project"
                     :href="showProject(task.project.id)"
                     class="inline-flex items-center gap-2 text-[13px] font-medium text-muted-foreground hover:text-foreground"
                 >
@@ -81,6 +95,12 @@ function confirmDestroy() {
                         aria-hidden="true"
                     />{{ task.project.name }}
                 </Link>
+                <span
+                    v-else
+                    class="inline-flex items-center text-[13px] font-medium text-muted-foreground"
+                >
+                    Tâche personnelle
+                </span>
                 <h1 class="text-[28px] leading-[1.15]">{{ task.title }}</h1>
                 <p class="flex flex-wrap items-center gap-2">
                     <StatusBadge :status="task.status" />
@@ -213,6 +233,11 @@ function confirmDestroy() {
             :comments="comments"
             :mentionable="mentionable"
             :submit-url="storeComment.url(task.id)"
+            :can-delete="(comment) => comment.can_delete === true"
+            :delete-url="
+                (comment) =>
+                    destroyComment.url({ task: task.id, comment: comment.id })
+            "
         />
 
         <ConfirmDialog

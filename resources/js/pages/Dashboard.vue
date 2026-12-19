@@ -19,7 +19,7 @@ import type { TaskFormOptions } from '@/types';
 type TaskSummary = {
     id: number;
     title: string;
-    project: { id: number; name: string; color: string };
+    project: { id: number; name: string; color: string } | null;
     status: { name: string; category: string; tone: string };
     priority: { value: string; label: string };
     due_on: string | null;
@@ -362,8 +362,10 @@ const confirmCancelLeaveRequest = () => {
                                 >{{ task.title }}</Link
                             >
                             <span class="text-xs text-muted-foreground"
-                                >{{ task.project.name }} ·
-                                {{ task.status.name }}</span
+                                >{{
+                                    task.project?.name ?? 'Tâche personnelle'
+                                }}
+                                · {{ task.status.name }}</span
                             >
                         </div>
                         <time
@@ -393,8 +395,12 @@ const confirmCancelLeaveRequest = () => {
                     <p class="text-sm text-muted-foreground">
                         Solde {{ leaveBalance.year }} :
                         <strong>{{ leaveBalance.remaining_days }}</strong>
-                        jour{{ leaveBalance.remaining_days > 1 ? 's' : '' }}
-                        restant{{ leaveBalance.remaining_days > 1 ? 's' : '' }}
+                        jour{{
+                            leaveBalance.remaining_days > 1 ? 's' : ''
+                        }}
+                        restant{{
+                            leaveBalance.remaining_days > 1 ? 's' : ''
+                        }}
                         sur {{ leaveBalance.allowance }}.
                     </p>
                 </div>

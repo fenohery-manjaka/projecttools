@@ -58,12 +58,18 @@ withDefaults(
                         >
                     </td>
                     <td v-if="!withoutProject" class="px-4 py-2.5">
-                        <span class="flex items-center gap-2 whitespace-nowrap">
+                        <span
+                            v-if="task.project"
+                            class="flex items-center gap-2 whitespace-nowrap"
+                        >
                             <span
                                 class="size-2.5 shrink-0 rounded-full"
                                 :style="{ backgroundColor: task.project.color }"
                                 aria-hidden="true"
                             />{{ task.project.name }}
+                        </span>
+                        <span v-else class="text-muted-foreground">
+                            Tâche personnelle
                         </span>
                     </td>
                     <td class="px-4 py-2.5">

@@ -26,7 +26,7 @@ class TaskRequest extends FormRequest
         $project = $this->project();
 
         if ($project === null) {
-            return true; // the validation rules answer "project not found"
+            return true; // personal task (no project_id) or validation answers "project not found"
         }
 
         /** @var Task|null $task */
@@ -49,15 +49,15 @@ class TaskRequest extends FormRequest
 
         return [
             'title' => ['required', 'string', 'max:200'],
-            'project_id' => ['required', 'integer', Rule::exists('projects', 'id')],
-            'milestone_id' => [$isCreating ? 'required' : 'nullable', 'integer', Rule::exists('milestones', 'id')->where('project_id', $projectId)],
+            'project_id' => ['nullable', 'integer', Rule::exists('projects', 'id')],
+            'milestone_id' => ['nullable', 'integer', Rule::exists('milestones', 'id')->where('project_id', $projectId)],
             'status_id' => ['required', 'integer', Rule::exists('task_statuses', 'id')],
             'priority' => ['required', Rule::enum(TaskPriority::class)],
-            'assignee_ids' => $isCreating ? ['required', 'array', 'min:1'] : ['array'],
+            'assignee_ids' => ['array'],
             'assignee_ids.*' => ['integer', 'distinct'],
             'due_on' => [$isCreating ? 'required' : 'nullable', 'date'],
             'estimate_hours' => [$isCreating ? 'required' : 'nullable', 'numeric', 'min:0', 'max:9999'],
-            'description' => [$isCreating ? 'required' : 'nullable', 'string', 'max:5000'],
+            'description' => ['nullable', 'string', 'max:5000'],
             'blocked_reason' => ['nullable', 'string', 'max:2000'],
         ];
     }
@@ -77,6 +77,14 @@ class TaskRequest extends FormRequest
 
                     if ($outsiders !== []) {
                         $validator->errors()->add('assignee_ids', 'Les responsables doivent être membres du projet.');
+                    }
+                } elseif (! $this->filled('project_id')) {
+                    /** @var User $user */
+                    $user = $this->user();
+                    $outsiders = array_diff(array_map('intval', (array) $this->input('assignee_ids', [])), [$user->id]);
+
+                    if ($outsiders !== []) {
+                        $validator->errors()->add('assignee_ids', 'Une tâche sans projet ne peut être assignée qu’à vous-même.');
                     }
                 }
 
@@ -135,6 +143,10 @@ class TaskRequest extends FormRequest
 
     private function project(): ?Project
     {
+        if (! $this->filled('project_id')) {
+            return null;
+        }
+
         return Project::query()->find($this->integer('project_id'));
     }
 }

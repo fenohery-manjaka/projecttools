@@ -1,70 +1,99 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import { CheckCircle2, Flag, FolderKanban } from '@lucide/vue';
+import { CheckCircle2, Flag, FolderKanban, StickyNote } from '@lucide/vue';
 import TaskScheduleController from '@/actions/App/Modules/Tasks/Http/Controllers/TaskScheduleController';
 
 type AgendaItem = {
     date: string;
-    type: 'task_due' | 'milestone' | 'project_end' | 'leave';
+    type: 'task_due' | 'milestone' | 'project_end' | 'leave' | 'note';
     label: string;
     url: string;
     color: string;
-    is_late: boolean;
-    is_done: boolean;
-    project_name: string;
-    task_id: number | null;
-    can_schedule: boolean;
-    leave_request_id: number | null;
+    isLate: boolean;
+    isDone: boolean;
+    projectName: string;
+    taskId: number | null;
+    canSchedule: boolean;
+    leaveRequestId: number | null;
+    noteId: number | null;
+    eventType: 'event' | 'leave' | 'other' | null;
+    noteData: CalendarNoteData | null;
     status: string | null;
-    user_name: string | null;
+    userName: string | null;
+};
+type CalendarNoteData = {
+    id: number;
+    date: string;
+    type: 'event' | 'leave' | 'other';
+    title: string;
+    body: string | null;
+    color: string;
+    recurrence: string;
+    recurrence_days: number | null;
+    recurrence_until: string | null;
+    reminder_minutes: number | null;
+    contacts: { name: string; email: string }[];
 };
 defineProps<{
     days: { date: string; is_today: boolean; all_items: AgendaItem[] }[];
 }>();
 const emit = defineEmits<{
     selectLeave: [leaveRequestId: number];
+    selectDate: [date: string];
+    selectNote: [note: CalendarNoteData];
 }>();
 const typeIcons = {
     task_due: CheckCircle2,
     milestone: Flag,
     project_end: FolderKanban,
     leave: FolderKanban,
+    note: StickyNote,
 };
 const scheduleTask = (item: AgendaItem, event: Event) => {
     const dueOn = (event.target as HTMLInputElement).value;
 
-    if (item.task_id !== null) {
+    if (item.taskId !== null) {
         router.patch(
-            TaskScheduleController.update.url(item.task_id),
+            TaskScheduleController.update.url(item.taskId),
             { due_on: dueOn || null },
             { preserveScroll: true },
         );
     }
 };
 const formatDay = (date: string) =>
-    new Date(`${date}T00:00:00`).toLocaleDateString('fr-FR', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-    });
+    new Date(`${date}T00:00:00`)
+        .toLocaleDateString('fr-FR', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+        })
+        .replace(
+            /^(\S+)/u,
+            (day) => day.charAt(0).toUpperCase() + day.slice(1),
+        );
 </script>
 
 <template>
     <div class="space-y-3">
         <section
-            v-for="day in days"
+            v-for="day in days.filter(
+                (day) => day.all_items.length > 0 || day.is_today,
+            )"
             :key="day.date"
             class="rounded-2xl border border-border bg-card p-4"
             :class="day.is_today && 'ring-2 ring-primary/30'"
+            @click="emit('selectDate', day.date)"
         >
-            <h3 class="mb-3 text-sm font-semibold capitalize">
-                {{ formatDay(day.date)
-                }}<span
+            <div class="mb-3 flex items-center justify-between gap-2">
+                <h3 class="text-sm font-semibold capitalize">
+                    {{ formatDay(day.date)
+                    }}<span
                     v-if="day.is_today"
                     class="ml-2 text-xs font-normal text-primary"
                     >Aujourd’hui</span
-                >
-            </h3>
+                    >
+                </h3>
+            </div>
             <p
                 v-if="day.all_items.length === 0"
                 class="text-sm text-muted-foreground"
@@ -79,17 +108,30 @@ const formatDay = (date: string) =>
                     :style="{ borderLeftColor: item.color }"
                 >
                     <button
-                        v-if="
+                        v-if="item.noteId !== null && item.noteData !== null"
+                        type="button"
+                        class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
+                        @click.stop="emit('selectNote', item.noteData)"
+                    >
+                        <component
+                            :is="typeIcons[item.type]"
+                            class="size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span class="min-w-0 truncate">{{ item.label }}</span>
+                    </button>
+                    <button
+                        v-else-if="
                             item.type === 'leave' &&
-                            item.leave_request_id !== null
+                            item.leaveRequestId !== null
                         "
                         type="button"
                         :class="[
                             'flex min-w-0 flex-1 items-center gap-2 text-left',
-                            item.is_late && 'text-red-600',
-                            item.is_done && 'line-through opacity-60',
+                            item.isLate && 'text-red-600',
+                            item.isDone && 'line-through opacity-60',
                         ]"
-                        @click="emit('selectLeave', item.leave_request_id)"
+                        @click.stop="emit('selectLeave', item.leaveRequestId)"
                     >
                         <component
                             :is="typeIcons[item.type]"
@@ -108,9 +150,10 @@ const formatDay = (date: string) =>
                         :href="item.url"
                         :class="[
                             'flex min-w-0 flex-1 items-center gap-2',
-                            item.is_late && 'text-red-600',
-                            item.is_done && 'line-through opacity-60',
+                            item.isLate && 'text-red-600',
+                            item.isDone && 'line-through opacity-60',
                         ]"
+                        @click.stop
                     >
                         <component
                             :is="typeIcons[item.type]"
@@ -123,17 +166,17 @@ const formatDay = (date: string) =>
                             class="shrink-0 text-xs text-amber-700"
                             >En attente</span
                         >
-                        <span v-if="item.is_late" class="sr-only"
-                            >, en retard</span
+                        <span v-if="item.isLate" class="text-xs text-red-600"
+                            >En retard</span
                         >
                     </Link>
                     <input
-                        v-if="item.can_schedule"
+                        v-if="item.canSchedule"
                         type="date"
                         :value="item.date"
                         :aria-label="`Nouvelle date pour la tâche ${item.label}`"
                         class="w-32 rounded border border-input bg-background px-1 text-xs"
-                        @change="scheduleTask(item, $event)"
+                        @change.stop="scheduleTask(item, $event)"
                     />
                 </div>
             </div>

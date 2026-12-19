@@ -3,10 +3,14 @@
 namespace Tests\Feature\Modules\Core;
 
 use App\Models\User;
+use App\Modules\Core\Models\CalendarNote;
+use App\Modules\Core\Notifications\CalendarNoteReminder;
 use App\Modules\Projects\Models\LeaveRequest;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Tasks\Models\Task;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class CalendarTest extends TestCase
@@ -25,6 +29,128 @@ class CalendarTest extends TestCase
 
         $this->assertSame('calendar/Index', $page['component']);
         $this->assertSame('2026-11', $page['props']['month']);
+    }
+
+    public function test_a_user_can_add_a_personal_note_to_the_calendar(): void
+    {
+        $this->seedRoles();
+        $user = User::factory()->create()->assignRole('Contributeur');
+        Project::factory()->withMember($user)->create();
+        $date = today()->toDateString();
+
+        $this->actingAs($user)
+            ->post(route('calendar.notes.store'), [
+                'date' => $date,
+                'type' => 'event',
+                'title' => 'Préparer la réunion',
+                'body' => 'Relire les documents avant 10 heures.',
+                'color' => '#3F7A64',
+                'recurrence' => 'none',
+                'reminder_minutes' => null,
+                'contacts' => [],
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $note = CalendarNote::query()->where('title', 'Préparer la réunion')->firstOrFail();
+        $this->assertSame($user->id, $note->user_id);
+        $this->assertSame($date, $note->date->toDateString());
+
+        $props = $this->actingAs($user)
+            ->get(route('calendar.index', ['month' => today()->format('Y-m')]))
+            ->assertOk()
+            ->viewData('page')['props'];
+        $item = collect($props['upcoming'])->firstWhere('label', 'Préparer la réunion');
+
+        $this->assertSame('note', $item['type']);
+        $this->assertSame($note->id, $item['noteId']);
+        $this->assertSame('Préparer la réunion', $item['noteData']['title']);
+    }
+
+    public function test_a_user_can_update_their_calendar_note(): void
+    {
+        $this->seedRoles();
+        $user = User::factory()->create()->assignRole('Contributeur');
+        Project::factory()->withMember($user)->create();
+        $note = CalendarNote::factory()->for($user)->create([
+            'date' => today(),
+            'title' => 'Ancien titre',
+        ]);
+
+        $this->actingAs($user)
+            ->patch(route('calendar.notes.update', $note), [
+                'date' => today()->addDay()->toDateString(),
+                'type' => 'other',
+                'title' => 'Nouveau titre',
+                'body' => 'Description modifiée.',
+                'color' => '#2F7C86',
+                'recurrence' => 'weekly',
+                'recurrence_until' => today()->addWeeks(3)->toDateString(),
+                'reminder_minutes' => 30,
+                'contacts' => [['name' => 'Nouveau contact', 'email' => 'new@example.com']],
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $note->refresh();
+        $this->assertSame('Nouveau titre', $note->title);
+        $this->assertSame('week', $note->recurrence_unit);
+        $this->assertDatabaseHas('calendar_note_contacts', [
+            'calendar_note_id' => $note->id,
+            'email' => 'new@example.com',
+        ]);
+    }
+
+    public function test_a_user_can_delete_their_calendar_note(): void
+    {
+        $this->seedRoles();
+        $user = User::factory()->create()->assignRole('Contributeur');
+        Project::factory()->withMember($user)->create();
+        $note = CalendarNote::factory()->for($user)->create();
+
+        $this->actingAs($user)
+            ->delete(route('calendar.notes.destroy', $note))
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('calendar_notes', ['id' => $note->id]);
+    }
+
+    public function test_a_calendar_event_supports_contacts_recurrence_and_reminders(): void
+    {
+        Notification::fake();
+        $this->seedRoles();
+        $user = User::factory()->create()->assignRole('Contributeur');
+        Project::factory()->withMember($user)->create();
+        $date = today()->toDateString();
+
+        $this->actingAs($user)
+            ->post(route('calendar.notes.store'), [
+                'date' => $date,
+                'type' => 'event',
+                'title' => 'Point quotidien',
+                'body' => 'Faire le suivi de l’équipe.',
+                'color' => '#7B5C9C',
+                'recurrence' => 'daily',
+                'recurrence_until' => today()->addDays(2)->toDateString(),
+                'reminder_minutes' => 0,
+                'contacts' => [['name' => 'Contact externe', 'email' => 'contact@example.com']],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $note = CalendarNote::query()->where('title', 'Point quotidien')->firstOrFail();
+        $this->assertDatabaseHas('calendar_note_contacts', [
+            'calendar_note_id' => $note->id,
+            'email' => 'contact@example.com',
+        ]);
+
+        $this->artisan('calendar:send-reminders')->assertSuccessful();
+
+        $this->assertDatabaseHas('calendar_note_reminders', [
+            'calendar_note_id' => $note->id,
+            'occurrence_date' => $date,
+        ]);
+        Notification::assertSentTo($user, CalendarNoteReminder::class);
+        Notification::assertSentOnDemand(CalendarNoteReminder::class);
     }
 
     public function test_the_sidebar_calendar_entry_points_to_the_calendar_route(): void
@@ -56,6 +182,23 @@ class CalendarTest extends TestCase
 
         $this->assertSame([], $page['late']);
         $this->assertSame([], $page['upcoming']);
+    }
+
+    public function test_calendar_sends_server_calculated_month_navigation_values(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 01:00'));
+        $this->seedRoles();
+        $user = $this->userWithRole('Contributeur');
+        Project::factory()->withMember($user)->create();
+
+        $props = $this->actingAs($user)
+            ->get(route('calendar.index', ['month' => '2026-12']))
+            ->assertOk()
+            ->viewData('page')['props'];
+
+        $this->assertSame('2026-11', $props['previous_month']);
+        $this->assertSame('2027-01', $props['next_month']);
+        $this->assertSame('2026-12', $props['current_month']);
     }
 
     public function test_the_calendar_shows_the_owners_annual_leave_balance_in_their_leave_details(): void

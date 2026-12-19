@@ -74,7 +74,8 @@ class ProjectsModule extends Module
     {
         $milestones = Milestone::query()
             ->whereNull('reached_at')
-            ->whereBetween('due_on', [$from->toDateString(), $to->toDateString()])
+            ->whereDate('due_on', '>=', $from)
+            ->whereDate('due_on', '<=', $to)
             ->whereHas('project', fn ($query) => $query->visibleTo($user)->whereNull('archived_at'))
             ->with('project:id,name,color')
             ->get()
@@ -88,7 +89,8 @@ class ProjectsModule extends Module
         $projectEnds = Project::query()
             ->visibleTo($user)
             ->whereNull('archived_at')
-            ->whereBetween('ends_on', [$from->toDateString(), $to->toDateString()])
+            ->whereDate('ends_on', '>=', $from)
+            ->whereDate('ends_on', '<=', $to)
             ->get()
             ->map(fn (Project $project): AgendaItem => new AgendaItem(
                 $project->ends_on->toDateString(), null, AgendaItemType::ProjectEnd,

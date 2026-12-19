@@ -111,18 +111,10 @@ class HomeController extends Controller
             'leaveBalance' => $leaveBalance->forYear($user, $today->year),
             'pendingLeaveRequests' => $pendingLeaveRequests,
             'pendingLeaveRequestsCount' => $pendingLeaveRequestsCount,
-            'agenda' => $agenda->map(fn ($item): array => [
-                'date' => $item->date,
-                'type' => $item->type->value,
-                'label' => $item->label,
-                'url' => $item->url,
-                'projectName' => $item->projectName,
-                'isLate' => $item->isLate,
-                'isDone' => $item->isDone,
-            ])->all(),
+            'agenda' => $agenda->map(fn ($item): array => $item->toArray())->all(),
             'inProgressProjects' => Project::query()->visibleTo($user)->whereNull('archived_at')->whereIn('status_id', $activeStatusIds)->count(),
             'can' => [
-                'createTask' => $user->is_super_admin || $user->checkPermissionTo('tasks.create'),
+                'createTask' => $user->can('createAny', Task::class),
             ],
             'taskForm' => Inertia::optional(fn (): array => $taskFormOptions->for($user)),
         ]);
