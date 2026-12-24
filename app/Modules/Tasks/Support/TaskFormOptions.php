@@ -45,17 +45,24 @@ class TaskFormOptions
     }
 
     /**
-     * Visible, not archived projects where the user may create a task.
+     * Projects where the user may create a task (as TaskPolicy::create()), plus the project of the task being edited.
      *
      * @return Collection<int, Project>
      */
     private function projects(User $user, ?Project $alsoInclude): Collection
     {
+        $canCreate = $user->is_super_admin
+            || ($user->checkPermissionTo('tasks.create') && $user->can('viewAny', Project::class));
+
+        if (! $canCreate && $alsoInclude === null) {
+            return new Collection;
+        }
+
         return Project::query()
             ->visibleTo($user)
-            ->where(fn ($query) => $query
-                ->whereNull('archived_at')
-                ->when($alsoInclude, fn ($query, Project $project) => $query->orWhereKey($project->id)))
+            ->where(fn ($query) => $canCreate
+                ? $query->whereNull('archived_at')->when($alsoInclude, fn ($query, Project $project) => $query->orWhereKey($project->id))
+                : $query->whereKey($alsoInclude->id))
             ->with([
                 'members' => fn ($query) => $query->select('users.id', 'users.name')->whereNull('deactivated_at')->orderBy('name'),
                 'milestones:id,project_id,name,due_on',

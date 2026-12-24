@@ -91,16 +91,46 @@ class TaskTest extends TestCase
             ->assertSessionHasErrors(['due_on', 'estimate_hours']);
     }
 
-    public function test_any_project_member_without_task_permissions_can_create_a_task(): void
+    public function test_a_project_member_without_task_permissions_cannot_create_a_task(): void
     {
         $memberWithoutRole = User::factory()->create();
         $this->project->members()->attach($memberWithoutRole);
 
         $this->actingAs($memberWithoutRole)
-            ->from(route('projects.show', $this->project))
             ->post(route('tasks.store'), $this->payload())
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('projects.show', $this->project));
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('tasks', 0);
+    }
+
+    public function test_the_form_only_offers_projects_where_the_user_may_create(): void
+    {
+        $observer = $this->userWithRole('Observateur');
+        $this->project->members()->attach($observer);
+
+        $observerPage = $this->actingAs($observer)->get(route('projects.show', $this->project))->assertOk()->viewData('page')['props'];
+        $this->assertFalse($observerPage['can']['createTask']);
+
+        $this->assertSame([], $this->taskForm($observer)['projects']);
+        $this->assertNull($this->taskForm($observer)['defaults']['project_id']);
+        $this->assertSame([$this->project->id], array_column($this->taskForm($this->contributor)['projects'], 'id'));
+
+        // "tasks.create" alone is not enough: the project page itself is closed to this person.
+        $withoutProjects = $this->userWithPermissions('tasks.view', 'tasks.create');
+        $this->project->members()->attach($withoutProjects);
+        $this->assertSame([], $this->taskForm($withoutProjects)['projects']);
+    }
+
+    public function test_the_edit_form_keeps_the_project_of_the_task_for_someone_who_cannot_create(): void
+    {
+        $editor = $this->userWithPermissions('projects.view', 'tasks.view', 'tasks.update');
+        $this->project->members()->attach($editor);
+        Project::factory()->withMember($editor)->create();
+        $task = Task::factory()->for($this->project)->create();
+
+        $props = $this->actingAs($editor)->get(route('tasks.edit', $task))->assertOk()->viewData('page')['props'];
+
+        $this->assertSame([$this->project->id], array_column($props['projects'], 'id'));
     }
 
     public function test_any_user_can_create_a_personal_task_without_a_project(): void
@@ -191,7 +221,7 @@ class TaskTest extends TestCase
         $this->assertTrue(ActivityLog::query()->where('description', 'like', '%a supprimé la tâche%')->exists());
     }
 
-    public function test_an_observer_reads_but_can_create_and_cannot_edit(): void
+    public function test_an_observer_reads_but_cannot_change_and_an_outsider_cannot_read(): void
     {
         $observer = $this->userWithRole('Observateur');
         $this->project->members()->attach($observer);
@@ -201,16 +231,29 @@ class TaskTest extends TestCase
         $this->assertFalse($props['can']['update']);
         $this->actingAs($observer)->get(route('tasks.edit', $task))->assertForbidden();
         $this->actingAs($observer)->put(route('tasks.update', $task), $this->payload())->assertForbidden();
-        $milestone = Milestone::factory()->for($this->project)->create();
-        $this->actingAs($observer)
-            ->from(route('projects.show', $this->project))
-            ->post(route('tasks.store'), $this->payload([
-                'milestone_id' => $milestone->id,
-                'assignee_ids' => [$observer->id],
-            ]))
-            ->assertRedirect(route('projects.show', $this->project));
+        $this->actingAs($observer)->post(route('tasks.store'), $this->payload())->assertForbidden();
 
         $this->actingAs($this->userWithRole('Contributeur'))->get(route('tasks.show', $task))->assertForbidden();
+    }
+
+    /**
+     * Options of the "New task" dialog, as the Tasks page loads them on demand.
+     *
+     * @return array{projects: list<array{id: int}>, defaults: array{project_id: int|null}}
+     */
+    private function taskForm(User $user): array
+    {
+        $version = (string) $this->actingAs($user)->get(route('tasks.index'))->assertOk()->viewData('page')['version'];
+
+        return $this->actingAs($user)
+            ->get(route('tasks.index'), [
+                'X-Inertia' => 'true',
+                'X-Inertia-Version' => $version,
+                'X-Inertia-Partial-Component' => 'tasks/Index',
+                'X-Inertia-Partial-Data' => 'taskForm',
+            ])
+            ->assertOk()
+            ->json('props.taskForm');
     }
 
     /**

@@ -26,6 +26,9 @@ class TaskPolicy
         return $user->checkPermissionTo('tasks.view') && $user->can('view', $task->project);
     }
 
+    /**
+     * Everyone may write a personal task, without a project. A task in a project goes through create().
+     */
     public function createAny(User $user): bool
     {
         return true;
@@ -34,7 +37,8 @@ class TaskPolicy
     public function create(User $user, Project $project): bool
     {
         return $project->archived_at === null
-            && ($project->hasMember($user) || $user->checkPermissionTo('projects.view-all'));
+            && $user->checkPermissionTo('tasks.create')
+            && $user->can('view', $project);
     }
 
     public function update(User $user, Task $task): bool

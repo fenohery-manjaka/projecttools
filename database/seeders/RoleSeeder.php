@@ -9,8 +9,7 @@ use Spatie\Permission\Models\Role;
 
 /**
  * Initial roles, taken from the prototype. The super admin edits them afterwards
- * in Settings › Roles; existing roles keep their permissions, with task creation
- * enabled for every starting role.
+ * in Settings › Roles, so this seeder only fills roles that do not exist yet.
  *
  * A new module adds its permissions to the lists below.
  */
@@ -36,7 +35,7 @@ class RoleSeeder extends Seeder
         'Observateur' => [
             'members.view',
             'projects.view',
-            'tasks.view', 'tasks.create', 'tasks.comment',
+            'tasks.view', 'tasks.comment',
         ],
     ];
 
@@ -50,8 +49,6 @@ class RoleSeeder extends Seeder
             if ($role->wasRecentlyCreated) {
                 $role->syncPermissions($permissions === '*' ? Permission::all() : $permissions);
             }
-
-            $role->givePermissionTo('tasks.create');
         }
     }
 }
