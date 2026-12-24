@@ -112,9 +112,8 @@ class CoreModule extends Module
                 }
 
                 return $items;
-            })
-            ->values();
+            });
 
-        return $notes->all();
+        return array_values($notes->all());
     }
 }
