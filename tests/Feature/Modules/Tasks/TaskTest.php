@@ -133,6 +133,35 @@ class TaskTest extends TestCase
         $this->assertSame([$this->project->id], array_column($props['projects'], 'id'));
     }
 
+    public function test_a_team_task_cannot_be_taken_out_of_its_project(): void
+    {
+        $task = Task::factory()->for($this->project)->create();
+        $this->actingAs($this->contributor);
+
+        $this->put(route('tasks.update', $task), $this->payload(['project_id' => null, 'assignee_ids' => [$this->contributor->id]]))
+            ->assertSessionHasErrors(['project_id' => 'Une tâche d’équipe doit garder un projet.']);
+        $withoutProject = $this->payload();
+        unset($withoutProject['project_id']);
+        $this->put(route('tasks.update', $task), $withoutProject)->assertSessionHasErrors('project_id');
+
+        $this->assertSame($this->project->id, $task->fresh()?->project_id);
+    }
+
+    public function test_a_task_can_still_move_between_projects_and_a_personal_task_stays_personal(): void
+    {
+        $otherProject = Project::factory()->withMember($this->contributor)->create();
+        $task = Task::factory()->for($this->project)->create();
+        $personal = Task::factory()->create(['project_id' => null, 'created_by' => $this->contributor->id]);
+        $this->actingAs($this->contributor);
+
+        $this->put(route('tasks.update', $task), $this->payload(['project_id' => $otherProject->id]))->assertSessionHasNoErrors();
+        $this->put(route('tasks.update', $personal), $this->payload(['project_id' => null, 'title' => 'Toujours à moi']))->assertSessionHasNoErrors();
+
+        $this->assertSame($otherProject->id, $task->fresh()?->project_id);
+        $this->assertNull($personal->fresh()?->project_id);
+        $this->assertSame('Toujours à moi', $personal->fresh()?->title);
+    }
+
     public function test_any_user_can_create_a_personal_task_without_a_project(): void
     {
         $userWithoutProjects = User::factory()->create();

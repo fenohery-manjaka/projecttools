@@ -45,11 +45,15 @@ class TaskRequest extends FormRequest
     public function rules(): array
     {
         $projectId = $this->integer('project_id');
-        $isCreating = $this->route('task') === null;
+        /** @var Task|null $task */
+        $task = $this->route('task');
+        $isCreating = $task === null;
+        $isTeamTask = $task?->project_id !== null;
 
         return [
             'title' => ['required', 'string', 'max:200'],
-            'project_id' => ['nullable', 'integer', Rule::exists('projects', 'id')],
+            // A team task may change project, but without one it would vanish for the rest of the team.
+            'project_id' => [$isTeamTask ? 'required' : 'nullable', 'integer', Rule::exists('projects', 'id')],
             'milestone_id' => ['nullable', 'integer', Rule::exists('milestones', 'id')->where('project_id', $projectId)],
             'status_id' => ['required', 'integer', Rule::exists('task_statuses', 'id')],
             'priority' => ['required', Rule::enum(TaskPriority::class)],
@@ -78,7 +82,7 @@ class TaskRequest extends FormRequest
                     if ($outsiders !== []) {
                         $validator->errors()->add('assignee_ids', 'Les responsables doivent être membres du projet.');
                     }
-                } elseif (! $this->filled('project_id')) {
+                } elseif (! $this->filled('project_id') && ! $validator->errors()->has('project_id')) {
                     /** @var User $user */
                     $user = $this->user();
                     $outsiders = array_diff(array_map('intval', (array) $this->input('assignee_ids', [])), [$user->id]);
@@ -103,6 +107,7 @@ class TaskRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'project_id.required' => 'Une tâche d’équipe doit garder un projet.',
             'milestone_id.exists' => 'Ce jalon n’appartient pas au projet choisi.',
         ];
     }

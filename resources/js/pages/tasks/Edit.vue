@@ -41,6 +41,7 @@ watchEffect(() => {
                 :statuses="statuses"
                 :priorities="priorities"
                 :errors="errors"
+                :required-project="task.project_id !== null"
             />
             <Button type="submit" :disabled="processing">Enregistrer</Button>
         </Form>

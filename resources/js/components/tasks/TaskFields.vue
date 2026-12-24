@@ -12,6 +12,8 @@ const props = defineProps<
         values: TaskFormValues;
         errors: Record<string, string | undefined>;
         requiredFields?: boolean;
+        /** A team task keeps a project: "no project" is not offered. */
+        requiredProject?: boolean;
     }
 >();
 
@@ -78,8 +80,11 @@ watch(projectId, () => {
                 v-model="projectId"
                 name="project_id"
                 placeholder="Aucun (tâche personnelle)"
+                :required="requiredProject"
                 :options="[
-                    { value: '', label: 'Aucun (tâche personnelle)' },
+                    ...(requiredProject
+                        ? []
+                        : [{ value: '', label: 'Aucun (tâche personnelle)' }]),
                     ...projects.map((project) => ({
                         value: project.id,
                         label: project.name,
