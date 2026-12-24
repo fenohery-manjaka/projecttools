@@ -332,7 +332,9 @@ const leaveStatusLabel: Record<LeaveRequest['status'], string> = {
             @confirm="confirmCancelLeaveRequest"
         />
         <div class="grid gap-6 lg:grid-cols-2">
-            <section class="rounded-2xl border border-border bg-card p-5">
+            <section
+                class="min-w-0 rounded-2xl border border-border bg-card p-5"
+            >
                 <h2 class="mb-4 text-lg font-semibold">En retard</h2>
                 <p v-if="late.length === 0" class="empty-state">
                     Aucun élément en retard.
@@ -366,7 +368,9 @@ const leaveStatusLabel: Record<LeaveRequest['status'], string> = {
                     </li>
                 </ul>
             </section>
-            <section class="rounded-2xl border border-border bg-card p-5">
+            <section
+                class="min-w-0 rounded-2xl border border-border bg-card p-5"
+            >
                 <h2 class="mb-4 text-lg font-semibold">14 prochains jours</h2>
                 <p v-if="upcoming.length === 0" class="empty-state">
                     Rien de prévu.

@@ -84,9 +84,9 @@ const requestDelete = (): void => {
     <Dialog v-model:open="open">
         <DialogScrollContent v-if="note" class="sm:max-w-lg">
             <DialogHeader>
-                <DialogTitle class="flex items-center gap-2">
+                <DialogTitle class="flex items-center gap-2 pr-6">
                     <span
-                        class="size-3 rounded-full"
+                        class="size-3 shrink-0 rounded-full"
                         :style="{ backgroundColor: note.color }"
                     />
                     {{ note.title }}
