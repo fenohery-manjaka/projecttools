@@ -176,9 +176,9 @@ class DashboardTest extends TestCase
         ));
     }
 
-    public function test_a_contributor_sees_pending_leave_requests_to_review_on_the_dashboard(): void
+    public function test_a_manager_sees_pending_leave_requests_to_review_on_the_dashboard(): void
     {
-        $contributor = $this->userWithRole('Contributeur');
+        $manager = $this->userWithRole('Responsable');
         $member = $this->userWithRole('Contributeur');
         $project = Project::factory()->for($member, 'owner')->create();
         $leaveRequest = LeaveRequest::factory()->for($project)->for($member, 'user')->create([
@@ -186,7 +186,7 @@ class DashboardTest extends TestCase
             'ends_on' => '2027-01-12',
         ]);
 
-        $props = $this->actingAs($contributor)
+        $props = $this->actingAs($manager)
             ->get(route('dashboard'))
             ->assertOk()
             ->viewData('page')['props'];
@@ -207,18 +207,34 @@ class DashboardTest extends TestCase
         $this->assertSame(1, $props['pendingLeaveRequestsCount']);
     }
 
-    public function test_a_contributor_sees_a_super_admins_pending_leave_and_no_longer_sees_it_after_review(): void
+    public function test_only_reviewers_of_a_visible_project_see_its_pending_leave_on_the_dashboard(): void
+    {
+        $contributor = $this->userWithRole('Contributeur');
+        $reviewerElsewhere = $this->userWithPermissions('projects.view', 'projects.review-leave');
+        Project::factory()->withMember($reviewerElsewhere)->create();
+        $project = Project::factory()->withMember($contributor)->create();
+        LeaveRequest::factory()->for($project)->create();
+
+        foreach ([$contributor, $reviewerElsewhere] as $user) {
+            $props = $this->actingAs($user)->get(route('dashboard'))->assertOk()->viewData('page')['props'];
+
+            $this->assertSame([], $props['pendingLeaveRequests']);
+            $this->assertSame(0, $props['pendingLeaveRequestsCount']);
+        }
+    }
+
+    public function test_a_manager_sees_a_super_admins_pending_leave_and_no_longer_sees_it_after_review(): void
     {
         $superAdmin = User::factory()->superAdmin()->create(['name' => 'Test User']);
-        $contributor = $this->userWithRole('Contributeur');
-        $project = Project::factory()->for($superAdmin, 'owner')->withMember($contributor)->create();
+        $manager = $this->userWithRole('Responsable');
+        $project = Project::factory()->for($superAdmin, 'owner')->withMember($manager)->create();
         $leaveRequest = LeaveRequest::factory()->for($project)->for($superAdmin, 'user')->create([
             'starts_on' => '2027-01-15',
             'ends_on' => '2027-01-17',
             'description' => 'Congé annuel',
         ]);
 
-        $props = $this->actingAs($contributor)
+        $props = $this->actingAs($manager)
             ->get(route('dashboard'))
             ->assertOk()
             ->viewData('page')['props'];
@@ -227,14 +243,14 @@ class DashboardTest extends TestCase
         $this->assertSame('Test User', $props['pendingLeaveRequests'][0]['user_name']);
         $this->assertSame(1, $props['pendingLeaveRequestsCount']);
 
-        $this->actingAs($contributor)
+        $this->actingAs($manager)
             ->patch(route('projects.leave-requests.review', $leaveRequest), [
                 'status' => 'approved',
                 'review_note' => 'Bon congé',
             ])
             ->assertSessionHasNoErrors();
 
-        $afterProps = $this->actingAs($contributor)
+        $afterProps = $this->actingAs($manager)
             ->get(route('dashboard'))
             ->assertOk()
             ->viewData('page')['props'];

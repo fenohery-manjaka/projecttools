@@ -18,7 +18,8 @@ type LeaveRequest = {
     user_name: string;
     starts_on: string;
     ends_on: string;
-    description: string;
+    /** Null when the reader is neither the requester nor a reviewer. */
+    description: string | null;
     status: 'pending' | 'approved' | 'rejected';
     review_note: string | null;
     annual_balance: {
@@ -193,7 +194,7 @@ const review = (status: 'approved' | 'rejected') => {
                     chaque année.
                 </p>
 
-                <section class="space-y-1">
+                <section v-if="request.description" class="space-y-1">
                     <h3 class="text-sm font-medium text-muted-foreground">
                         Motif
                     </h3>

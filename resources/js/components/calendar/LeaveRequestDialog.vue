@@ -13,7 +13,7 @@ type LeaveRequest = {
     project_name: string;
     starts_on: string;
     ends_on: string;
-    description: string;
+    description: string | null;
 };
 
 const props = defineProps<{
@@ -41,7 +41,7 @@ watch([open, () => props.request], ([isOpen]) => {
     <FormDialog
         v-model:open="open"
         :title="request ? 'Modifier ma demande de congé' : 'Demander un congé'"
-        description="La demande sera visible aux membres de cette équipe. Seul son auteur peut modifier ou annuler les dates."
+        description="Les membres de l’équipe verront les dates et le statut. Le motif n’est lu que par les personnes qui valident les congés."
         options-prop="leaveProjects"
         :options="projects"
         v-slot="{ options }"

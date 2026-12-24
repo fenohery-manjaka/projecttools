@@ -55,7 +55,8 @@ type LeaveRequest = {
     user_name: string;
     starts_on: string;
     ends_on: string;
-    description: string;
+    /** Null when the reader is neither the requester nor a reviewer. */
+    description: string | null;
     status: 'pending' | 'approved' | 'rejected';
     review_note: string | null;
     can_edit: boolean;
@@ -274,7 +275,9 @@ const leaveStatusLabel: Record<LeaveRequest['status'], string> = {
                             {{ leaveRequest.ends_on }} ·
                             {{ leaveStatusLabel[leaveRequest.status] }}
                         </p>
-                        <p class="text-sm">{{ leaveRequest.description }}</p>
+                        <p v-if="leaveRequest.description" class="text-sm">
+                            {{ leaveRequest.description }}
+                        </p>
                         <p
                             v-if="leaveRequest.review_note"
                             class="text-sm text-muted-foreground"

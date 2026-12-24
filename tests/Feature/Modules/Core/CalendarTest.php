@@ -11,6 +11,8 @@ use App\Modules\Tasks\Models\Task;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
 class CalendarTest extends TestCase
@@ -240,24 +242,70 @@ class CalendarTest extends TestCase
         $this->assertNull($memberCalendarRequest['annual_balance']);
     }
 
-    public function test_a_contributor_can_review_another_users_leave_from_the_calendar(): void
+    public function test_members_see_who_is_away_but_only_the_requester_and_reviewers_read_the_reason(): void
     {
         $this->seedRoles();
-        $contributor = User::factory()->create()->assignRole('Contributeur');
-        $member = User::factory()->create()->assignRole('Contributeur');
-        $project = Project::factory()->withMember($contributor)->withMember($member)->create();
-        $leaveRequest = LeaveRequest::factory()->for($project)->for($member, 'user')->create([
+        $requester = $this->userWithRole('Contributeur');
+        $teammate = $this->userWithRole('Contributeur');
+        $manager = $this->userWithRole('Responsable');
+        $project = Project::factory()->withMember($requester)->withMember($teammate)->create();
+        $pending = LeaveRequest::factory()->for($project)->for($requester, 'user')->create([
             'starts_on' => '2027-03-10',
             'ends_on' => '2027-03-12',
+            'description' => 'Rendez-vous médical',
+        ]);
+        $rejected = LeaveRequest::factory()->for($project)->for($requester, 'user')->create([
+            'starts_on' => '2027-03-20',
+            'ends_on' => '2027-03-21',
+            'description' => 'Démarche privée',
+            'status' => 'rejected',
+            'review_note' => 'Livraison ce jour-là',
         ]);
 
-        $props = $this->actingAs($contributor)
-            ->get(route('calendar.index', ['month' => '2027-03']))
-            ->assertOk()
-            ->viewData('page')['props'];
+        $response = $this->actingAs($teammate)->get(route('calendar.index', ['month' => '2027-03']))->assertOk();
+        $seenByTeammate = $this->leaveRequest($response, $pending);
+        $this->assertSame($requester->name, $seenByTeammate['user_name']);
+        $this->assertSame(['2027-03-10', '2027-03-12', 'pending'], [$seenByTeammate['starts_on'], $seenByTeammate['ends_on'], $seenByTeammate['status']]);
+        $this->assertFalse($seenByTeammate['can_review']);
+        $payload = json_encode($response->viewData('page')['props'], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        foreach (['Rendez-vous médical', 'Démarche privée', 'Livraison ce jour-là'] as $private) {
+            $this->assertStringNotContainsString($private, $payload);
+        }
 
-        $calendarRequest = collect($props['leaveRequests'])->firstWhere('id', $leaveRequest->id);
+        foreach ([$requester, $manager] as $reader) {
+            $response = $this->actingAs($reader)->get(route('calendar.index', ['month' => '2027-03']))->assertOk();
+            $this->assertSame('Rendez-vous médical', $this->leaveRequest($response, $pending)['description']);
+            $this->assertSame('Livraison ce jour-là', $this->leaveRequest($response, $rejected)['review_note']);
+            $this->assertSame($reader->is($manager), $this->leaveRequest($response, $pending)['can_review']);
+            $this->assertFalse($this->leaveRequest($response, $rejected)['can_review']);
+        }
+    }
 
-        $this->assertTrue($calendarRequest['can_review']);
+    public function test_a_reviewer_only_sees_the_leave_of_the_projects_they_see(): void
+    {
+        $this->seedRoles();
+        $reviewer = $this->userWithPermissions('projects.view', 'projects.review-leave');
+        $ownProject = Project::factory()->for($reviewer, 'owner')->create();
+        $inOwnProject = LeaveRequest::factory()->for($ownProject)->create(['starts_on' => '2027-03-10', 'ends_on' => '2027-03-10']);
+        $elsewhere = LeaveRequest::factory()->create(['starts_on' => '2027-03-11', 'ends_on' => '2027-03-11']);
+
+        $response = $this->actingAs($reviewer)->get(route('calendar.index', ['month' => '2027-03']))->assertOk();
+        $props = $response->viewData('page')['props'];
+        $this->assertSame([$inOwnProject->id], array_column($props['leaveRequests'], 'id'));
+        $this->assertTrue($props['leaveRequests'][0]['can_review']);
+        $this->assertSame([$inOwnProject->id], collect($props['days'])->pluck('all_items')->flatten(1)->pluck('leaveRequestId')->all());
+
+        $adminProps = $this->actingAs(User::factory()->superAdmin()->create())
+            ->get(route('calendar.index', ['month' => '2027-03']))->assertOk()->viewData('page')['props'];
+        $this->assertSame([$inOwnProject->id, $elsewhere->id], array_column($adminProps['leaveRequests'], 'id'));
+    }
+
+    /**
+     * @param  TestResponse<Response>  $response
+     * @return array<string, mixed>
+     */
+    private function leaveRequest(TestResponse $response, LeaveRequest $leaveRequest): array
+    {
+        return collect($response->viewData('page')['props']['leaveRequests'])->firstWhere('id', $leaveRequest->id);
     }
 }

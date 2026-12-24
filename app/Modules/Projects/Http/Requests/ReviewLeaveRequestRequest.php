@@ -20,7 +20,8 @@ class ReviewLeaveRequestRequest extends FormRequest
             && $leaveRequest->status === LeaveRequestStatus::Pending
             && $leaveRequest->project->archived_at === null
             && $leaveRequest->user_id !== $user->id
-            && ($user->is_super_admin || $user->checkPermissionTo('projects.review-leave'));
+            && ($user->is_super_admin || $user->checkPermissionTo('projects.review-leave'))
+            && $user->can('view', $leaveRequest->project);
     }
 
     /** @return array<string, ValidationRule|array<mixed>|string> */

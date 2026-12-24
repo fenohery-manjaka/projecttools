@@ -57,15 +57,14 @@ class HomeController extends Controller
             ->all();
         $pendingLeaveRequests = [];
         $pendingLeaveRequestsCount = 0;
-        $canReviewAllLeaves = $user->is_super_admin || $user->checkPermissionTo('projects.review-leave');
 
-        if ($canReviewAllLeaves) {
+        if ($user->can('reviewAny', LeaveRequest::class)) {
             $pendingLeaveQuery = LeaveRequest::query()
                 ->where('user_id', '!=', $user->id)
                 ->where('status', LeaveRequestStatus::Pending->value)
                 ->whereHas('project', fn ($query) => $query
-                    ->whereNull('archived_at')
-                );
+                    ->visibleTo($user)
+                    ->whereNull('archived_at'));
 
             $pendingLeaveRequestsCount = (clone $pendingLeaveQuery)->count();
             $pendingLeaveRequests = $pendingLeaveQuery

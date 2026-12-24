@@ -37,11 +37,21 @@ class LeaveRequestPolicy
             && $leaveRequest->project->hasMember($user);
     }
 
+    /**
+     * May the user review leave at all? Limit the list to the projects they see with Project::visibleTo():
+     * together they are the same rule as review(), without a query per request.
+     */
+    public function reviewAny(User $user): bool
+    {
+        return $user->checkPermissionTo('projects.review-leave') && $user->can('viewAny', Project::class);
+    }
+
     public function review(User $user, LeaveRequest $leaveRequest): bool
     {
         return $leaveRequest->user_id !== $user->id
             && $leaveRequest->status === LeaveRequestStatus::Pending
             && $leaveRequest->project->archived_at === null
-            && ($user->is_super_admin || $user->checkPermissionTo('projects.review-leave'));
+            && $user->checkPermissionTo('projects.review-leave')
+            && $user->can('view', $leaveRequest->project);
     }
 }

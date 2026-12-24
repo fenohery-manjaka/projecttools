@@ -98,19 +98,20 @@ class ProjectsModule extends Module
                 false, false, $project->name,
             ));
 
+        $reviewsLeave = $user->can('reviewAny', LeaveRequest::class);
         $leaveRequests = LeaveRequest::query()
             ->whereIn('status', [LeaveRequestStatus::Pending, LeaveRequestStatus::Approved])
             ->whereDate('starts_on', '<=', $to->toDateString())
             ->whereDate('ends_on', '>=', $from->toDateString())
-            ->whereHas('project', function ($query) use ($user): void {
-                $query->whereNull('archived_at');
-
-                if (! $user->is_super_admin && ! $user->checkPermissionTo('projects.review-leave')) {
-                    $query->where(fn ($team) => $team
+            ->whereHas('project', fn ($query) => $query
+                ->whereNull('archived_at')
+                ->when(
+                    $reviewsLeave,
+                    fn ($query) => $query->visibleTo($user),
+                    fn ($query) => $query->where(fn ($team) => $team
                         ->where('owner_id', $user->id)
-                        ->orWhereHas('members', fn ($members) => $members->whereKey($user->id)));
-                }
-            })
+                        ->orWhereHas('members', fn ($members) => $members->whereKey($user->id))),
+                ))
             ->with(['project:id,name,color', 'user:id,name'])
             ->orderBy('starts_on')
             ->orderBy('id')

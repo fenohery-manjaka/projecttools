@@ -113,21 +113,46 @@ class LeaveRequestTest extends TestCase
         $this->assertSame('2027-02-05', $leaveRequest->ends_on->toDateString());
     }
 
-    public function test_a_contributor_can_review_another_members_request(): void
+    public function test_a_contributor_cannot_review_another_members_request(): void
     {
         $leaveRequest = LeaveRequest::factory()->for($this->project)->for($this->manager, 'user')->create();
 
         $this->actingAs($this->contributor)
-            ->patch(route('projects.leave-requests.review', $leaveRequest), [
-                'status' => 'approved',
-                'review_note' => 'Validé par le contributeur',
-            ])
-            ->assertSessionHasNoErrors();
+            ->patch(route('projects.leave-requests.review', $leaveRequest), ['status' => 'approved'])
+            ->assertForbidden();
 
-        $leaveRequest->refresh();
+        $this->assertSame(LeaveRequestStatus::Pending, $leaveRequest->fresh()?->status);
+    }
 
-        $this->assertSame(LeaveRequestStatus::Approved, $leaveRequest->status);
-        $this->assertSame($this->contributor->id, $leaveRequest->reviewed_by);
+    public function test_reviewing_needs_the_permission_and_a_visible_project(): void
+    {
+        $reviewer = $this->userWithPermissions('projects.view', 'projects.review-leave');
+        $leaveRequest = LeaveRequest::factory()->for($this->project)->for($this->contributor, 'user')->create();
+
+        $this->assertFalse($reviewer->can('review', $leaveRequest));
+        $this->actingAs($reviewer)
+            ->patch(route('projects.leave-requests.review', $leaveRequest), ['status' => 'approved'])
+            ->assertForbidden();
+
+        $this->project->members()->attach($reviewer);
+
+        $this->actingAs($reviewer)
+            ->patch(route('projects.leave-requests.review', $leaveRequest), ['status' => 'approved'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+        $this->assertSame(LeaveRequestStatus::Approved, $leaveRequest->fresh()?->status);
+    }
+
+    public function test_the_super_admin_reviews_the_requests_of_every_project(): void
+    {
+        $leaveRequest = LeaveRequest::factory()->for($this->project)->for($this->contributor, 'user')->create();
+
+        $this->actingAs(User::factory()->superAdmin()->create())
+            ->patch(route('projects.leave-requests.review', $leaveRequest), ['status' => 'approved'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertSame(LeaveRequestStatus::Approved, $leaveRequest->fresh()?->status);
     }
 
     public function test_a_request_of_an_archived_project_can_no_longer_be_edited(): void
@@ -154,25 +179,25 @@ class LeaveRequestTest extends TestCase
 
     public function test_approving_a_request_notifies_the_reviewer_of_the_remaining_leave_balance(): void
     {
-        LeaveRequest::factory()->for($this->project)->for($this->manager, 'user')->approved()->create([
+        LeaveRequest::factory()->for($this->project)->for($this->contributor, 'user')->approved()->create([
             'starts_on' => '2027-01-01',
             'ends_on' => '2027-01-04',
         ]);
-        $leaveRequest = LeaveRequest::factory()->for($this->project)->for($this->manager, 'user')->create([
+        $leaveRequest = LeaveRequest::factory()->for($this->project)->for($this->contributor, 'user')->create([
             'starts_on' => '2027-02-10',
             'ends_on' => '2027-02-12',
         ]);
 
-        $this->actingAs($this->contributor)
+        $this->actingAs($this->manager)
             ->patch(route('projects.leave-requests.review', $leaveRequest), ['status' => 'approved'])
-            ->assertInertiaFlash('toast.message', 'Demande de congé validée. Il reste 23 jours de congé à '.$this->manager->name.' en 2027.');
+            ->assertInertiaFlash('toast.message', 'Demande de congé validée. Il reste 23 jours de congé à '.$this->contributor->name.' en 2027.');
     }
 
-    public function test_a_contributor_can_reject_another_members_request_with_a_note(): void
+    public function test_a_manager_can_reject_a_members_request_with_a_note(): void
     {
-        $leaveRequest = LeaveRequest::factory()->for($this->project)->for($this->manager, 'user')->create();
+        $leaveRequest = LeaveRequest::factory()->for($this->project)->for($this->contributor, 'user')->create();
 
-        $this->actingAs($this->contributor)
+        $this->actingAs($this->manager)
             ->patch(route('projects.leave-requests.review', $leaveRequest), [
                 'status' => 'rejected',
                 'review_note' => 'Période de livraison critique',
@@ -182,15 +207,15 @@ class LeaveRequestTest extends TestCase
         $leaveRequest->refresh();
 
         $this->assertSame(LeaveRequestStatus::Rejected, $leaveRequest->status);
-        $this->assertSame($this->contributor->id, $leaveRequest->reviewed_by);
+        $this->assertSame($this->manager->id, $leaveRequest->reviewed_by);
         $this->assertSame('Période de livraison critique', $leaveRequest->review_note);
     }
 
-    public function test_a_contributor_cannot_review_their_own_leave_request(): void
+    public function test_a_manager_cannot_review_their_own_leave_request(): void
     {
-        $ownRequest = LeaveRequest::factory()->for($this->project)->for($this->contributor, 'user')->create();
+        $ownRequest = LeaveRequest::factory()->for($this->project)->for($this->manager, 'user')->create();
 
-        $this->actingAs($this->contributor)
+        $this->actingAs($this->manager)
             ->patch(route('projects.leave-requests.review', $ownRequest), ['status' => 'approved'])
             ->assertForbidden();
     }

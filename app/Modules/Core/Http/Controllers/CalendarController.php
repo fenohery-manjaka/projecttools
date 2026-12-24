@@ -55,42 +55,45 @@ class CalendarController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
         $leaveProjectIds = $leaveProjects->modelKeys();
-        $canReviewAllLeaves = $user->is_super_admin || $user->checkPermissionTo('projects.review-leave');
+        // Reviewers get the leave of every project they see, everyone else the leave of their own teams.
+        $reviewsLeave = $user->can('reviewAny', LeaveRequest::class);
         $upcomingEnd = $today->addDays(14);
         $leaveDetailsStart = $gridStart->lessThan($today) ? $gridStart : $today;
         $leaveDetailsEnd = $gridEnd->greaterThan($upcomingEnd) ? $gridEnd : $upcomingEnd;
         $leaveRequestModels = LeaveRequest::query()
             ->when(
-                $canReviewAllLeaves,
-                fn ($query) => $query->whereHas('project', fn ($project) => $project->whereNull('archived_at')),
+                $reviewsLeave,
+                fn ($query) => $query->whereHas('project', fn ($project) => $project->visibleTo($user)->whereNull('archived_at')),
                 fn ($query) => $query->whereIn('project_id', $leaveProjectIds),
             )
             ->whereIn('status', array_column(LeaveRequestStatus::cases(), 'value'))
             ->whereDate('starts_on', '<=', $leaveDetailsEnd->toDateString())
             ->whereDate('ends_on', '>=', $leaveDetailsStart->toDateString())
-            ->with(['project:id,name', 'user:id,name'])
+            ->with(['project:id,name,owner_id,archived_at', 'user:id,name'])
             ->orderBy('starts_on')
             ->orderBy('id')
             ->get();
         $annualLeaveBalances = $this->annualLeaveBalances($leaveRequestModels, $user);
         $leaveRequests = $leaveRequestModels
             ->map(fn (LeaveRequest $leaveRequest): array => [
+                // The reason and the answer are private: only the requester and the reviewers receive them.
+                ...($reviewsLeave || $leaveRequest->user_id === $user->id
+                    ? ['description' => $leaveRequest->description, 'review_note' => $leaveRequest->review_note]
+                    : ['description' => null, 'review_note' => null]),
                 'id' => $leaveRequest->id,
                 'project_id' => $leaveRequest->project_id,
                 'project_name' => $leaveRequest->project->name,
                 'user_name' => $leaveRequest->user->name,
                 'starts_on' => $leaveRequest->starts_on->toDateString(),
                 'ends_on' => $leaveRequest->ends_on->toDateString(),
-                'description' => $leaveRequest->description,
                 'status' => $leaveRequest->status->value,
-                'review_note' => $leaveRequest->review_note,
                 'annual_balance' => $leaveRequest->user_id === $user->id
                     ? ($annualLeaveBalances[$leaveRequest->starts_on->year] ?? null)
                     : null,
                 'can_edit' => $user->can('update', $leaveRequest),
-                'can_review' => $leaveRequest->user_id !== $user->id
-                    && $leaveRequest->status === LeaveRequestStatus::Pending
-                    && $user->can('review', $leaveRequest),
+                'can_review' => $reviewsLeave
+                    && $leaveRequest->user_id !== $user->id
+                    && $leaveRequest->status === LeaveRequestStatus::Pending,
             ])
             ->values();
 

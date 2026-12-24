@@ -29,7 +29,6 @@ class RoleSeeder extends Seeder
         'Contributeur' => [
             'members.view',
             'projects.view',
-            'projects.review-leave',
             'tasks.view', 'tasks.create', 'tasks.update', 'tasks.comment',
         ],
         'Observateur' => [
