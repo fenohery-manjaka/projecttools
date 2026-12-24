@@ -71,7 +71,10 @@ class CalendarNoteController extends Controller
         return back();
     }
 
-    /** @return array{recurrence_unit: string|null, recurrence_interval: int|null} */
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @return array{recurrence_unit: string|null, recurrence_interval: int|null}
+     */
     private function recurrenceAttributes(array $attributes): array
     {
         $recurrence = $attributes['recurrence'];
@@ -87,7 +90,7 @@ class CalendarNoteController extends Controller
             'recurrence_interval' => match ($recurrence) {
                 'daily' => 1,
                 'every_two_days' => 2,
-                'custom_days' => (int) ($attributes['recurrence_days'] ?? 0),
+                'custom_days' => (int) $attributes['recurrence_days'],
                 'weekly', 'monthly', 'yearly' => 1,
                 default => null,
             },
