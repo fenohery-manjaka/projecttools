@@ -25,6 +25,7 @@ class LeaveRequestPolicy
     {
         return $leaveRequest->user_id === $user->id
             && $leaveRequest->status === LeaveRequestStatus::Pending
+            && $leaveRequest->project->archived_at === null
             && $leaveRequest->project->hasMember($user)
             && ($user->is_super_admin || $user->checkPermissionTo('projects.view'));
     }

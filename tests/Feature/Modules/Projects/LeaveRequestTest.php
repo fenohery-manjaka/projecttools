@@ -130,6 +130,28 @@ class LeaveRequestTest extends TestCase
         $this->assertSame($this->contributor->id, $leaveRequest->reviewed_by);
     }
 
+    public function test_a_request_of_an_archived_project_can_no_longer_be_edited(): void
+    {
+        $admin = User::factory()->superAdmin()->create();
+        $this->project->members()->attach($admin);
+        $this->project->forceFill(['archived_at' => now()])->save();
+
+        foreach ([$this->contributor, $admin] as $author) {
+            $leaveRequest = LeaveRequest::factory()->for($this->project)->for($author, 'user')->create(['description' => 'Motif de départ']);
+
+            $this->actingAs($author)
+                ->patch(route('projects.leave-requests.update', $leaveRequest), [
+                    'starts_on' => '2027-05-10',
+                    'ends_on' => '2027-05-12',
+                    'description' => 'Motif changé',
+                ])
+                ->assertForbidden();
+            $this->assertSame('Motif de départ', $leaveRequest->fresh()?->description);
+        }
+
+        $this->assertFalse($this->contributor->can('update', LeaveRequest::query()->whereBelongsTo($this->contributor)->sole()));
+    }
+
     public function test_approving_a_request_notifies_the_reviewer_of_the_remaining_leave_balance(): void
     {
         LeaveRequest::factory()->for($this->project)->for($this->manager, 'user')->approved()->create([

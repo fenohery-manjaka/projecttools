@@ -19,6 +19,7 @@ class UpdateLeaveRequestRequest extends FormRequest
             && $user !== null
             && $leaveRequest->user_id === $user->id
             && $leaveRequest->status === LeaveRequestStatus::Pending
+            && $leaveRequest->project->archived_at === null
             && ($user->is_super_admin || $user->checkPermissionTo('projects.view'))
             && $leaveRequest->project->hasMember($user);
     }
