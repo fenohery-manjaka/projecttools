@@ -201,24 +201,26 @@ const leaveStatusLabel: Record<LeaveRequest['status'], string> = {
                 title="Calendrier"
                 description="Toutes les échéances, jalons et fins de projet."
             />
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 <Button
                     v-if="leaveProjects.length > 0"
                     @click="openNewLeaveRequest"
                 >
                     Demander un congé
                 </Button>
-                <Button variant="outline" size="icon" as-child
-                    ><Link :href="monthUrl(-1)" aria-label="Mois précédent"
-                        ><ChevronLeft /></Link
-                ></Button>
-                <Button variant="outline" as-child
-                    ><Link :href="todayUrl()">Aujourd’hui</Link></Button
-                >
-                <Button variant="outline" size="icon" as-child
-                    ><Link :href="monthUrl(1)" aria-label="Mois suivant"
-                        ><ChevronRight /></Link
-                ></Button>
+                <div class="flex items-center gap-2">
+                    <Button variant="outline" size="icon" as-child
+                        ><Link :href="monthUrl(-1)" aria-label="Mois précédent"
+                            ><ChevronLeft /></Link
+                    ></Button>
+                    <Button variant="outline" as-child
+                        ><Link :href="todayUrl()">Aujourd’hui</Link></Button
+                    >
+                    <Button variant="outline" size="icon" as-child
+                        ><Link :href="monthUrl(1)" aria-label="Mois suivant"
+                            ><ChevronRight /></Link
+                    ></Button>
+                </div>
             </div>
         </header>
         <h2 class="text-center text-xl font-semibold capitalize">
