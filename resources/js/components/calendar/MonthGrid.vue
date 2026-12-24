@@ -165,7 +165,7 @@ const monthLabel = (date: string) =>
                             "
                             type="button"
                             :title="`${item.label} · ${itemTypeLabel(item)} · ${item.projectName}`"
-                            class="flex min-w-0 items-center gap-1 rounded px-1 py-0.5 text-left text-xs hover:bg-sunk"
+                            class="flex w-full min-w-0 items-center gap-1 rounded px-1 py-0.5 text-left text-xs hover:bg-sunk"
                             :style="{ borderLeft: `3px solid ${item.color}` }"
                             @click.stop="emit('selectNote', item.noteData)"
                         >
@@ -183,7 +183,7 @@ const monthLabel = (date: string) =>
                             "
                             type="button"
                             :title="`${item.label} · ${itemTypeLabel(item)} · ${item.projectName}`"
-                            class="flex min-w-0 items-center gap-1 rounded px-1 py-0.5 text-left text-xs hover:bg-sunk"
+                            class="flex w-full min-w-0 items-center gap-1 rounded px-1 py-0.5 text-left text-xs hover:bg-sunk"
                             :style="{ borderLeft: `3px solid ${item.color}` }"
                             @click.stop="
                                 emit('selectLeave', item.leaveRequestId)
