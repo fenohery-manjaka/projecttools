@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import { CalendarDays, CheckCircle2, Flag, FolderKanban, StickyNote } from '@lucide/vue';
+import {
+    CalendarDays,
+    CheckCircle2,
+    Flag,
+    FolderKanban,
+    StickyNote,
+} from '@lucide/vue';
 import { ref } from 'vue';
 import TaskScheduleController from '@/actions/App/Modules/Tasks/Http/Controllers/TaskScheduleController';
 
@@ -154,7 +160,9 @@ const monthLabel = (date: string) =>
                         class="group"
                     >
                         <button
-                            v-if="item.noteId !== null && item.noteData !== null"
+                            v-if="
+                                item.noteId !== null && item.noteData !== null
+                            "
                             type="button"
                             :title="`${item.label} · ${itemTypeLabel(item)} · ${item.projectName}`"
                             class="flex min-w-0 items-center gap-1 rounded px-1 py-0.5 text-left text-xs hover:bg-sunk"
@@ -177,7 +185,9 @@ const monthLabel = (date: string) =>
                             :title="`${item.label} · ${itemTypeLabel(item)} · ${item.projectName}`"
                             class="flex min-w-0 items-center gap-1 rounded px-1 py-0.5 text-left text-xs hover:bg-sunk"
                             :style="{ borderLeft: `3px solid ${item.color}` }"
-                            @click.stop="emit('selectLeave', item.leaveRequestId)"
+                            @click.stop="
+                                emit('selectLeave', item.leaveRequestId)
+                            "
                         >
                             <component
                                 :is="typeIcons[item.type]"

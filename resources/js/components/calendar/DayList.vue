@@ -88,9 +88,9 @@ const formatDay = (date: string) =>
                 <h3 class="text-sm font-semibold capitalize">
                     {{ formatDay(day.date)
                     }}<span
-                    v-if="day.is_today"
-                    class="ml-2 text-xs font-normal text-primary"
-                    >Aujourd’hui</span
+                        v-if="day.is_today"
+                        class="ml-2 text-xs font-normal text-primary"
+                        >Aujourd’hui</span
                     >
                 </h3>
             </div>

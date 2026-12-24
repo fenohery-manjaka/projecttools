@@ -85,7 +85,10 @@ const requestDelete = (): void => {
         <DialogScrollContent v-if="note" class="sm:max-w-lg">
             <DialogHeader>
                 <DialogTitle class="flex items-center gap-2">
-                    <span class="size-3 rounded-full" :style="{ backgroundColor: note.color }" />
+                    <span
+                        class="size-3 rounded-full"
+                        :style="{ backgroundColor: note.color }"
+                    />
                     {{ note.title }}
                 </DialogTitle>
                 <DialogDescription>
@@ -93,18 +96,38 @@ const requestDelete = (): void => {
                 </DialogDescription>
             </DialogHeader>
             <div class="space-y-4 text-sm">
-                <p v-if="note.body" class="whitespace-pre-wrap">{{ note.body }}</p>
-                <dl class="grid gap-3 rounded-xl border border-border bg-sunk/30 p-4 sm:grid-cols-2">
+                <p v-if="note.body" class="whitespace-pre-wrap">
+                    {{ note.body }}
+                </p>
+                <dl
+                    class="grid gap-3 rounded-xl border border-border bg-sunk/30 p-4 sm:grid-cols-2"
+                >
                     <div>
-                        <dt class="text-xs text-muted-foreground">Répétition</dt>
-                        <dd>{{ recurrenceLabels[note.recurrence] ?? note.recurrence }}</dd>
-                        <dd v-if="note.recurrence === 'custom_days' && note.recurrence_days">
+                        <dt class="text-xs text-muted-foreground">
+                            Répétition
+                        </dt>
+                        <dd>
+                            {{
+                                recurrenceLabels[note.recurrence] ??
+                                note.recurrence
+                            }}
+                        </dd>
+                        <dd
+                            v-if="
+                                note.recurrence === 'custom_days' &&
+                                note.recurrence_days
+                            "
+                        >
                             Intervalle : {{ note.recurrence_days }} jours
                         </dd>
                     </div>
                     <div>
-                        <dt class="text-xs text-muted-foreground">Répéter jusqu’au</dt>
-                        <dd>{{ note.recurrence_until ?? 'Sans date de fin' }}</dd>
+                        <dt class="text-xs text-muted-foreground">
+                            Répéter jusqu’au
+                        </dt>
+                        <dd>
+                            {{ note.recurrence_until ?? 'Sans date de fin' }}
+                        </dd>
                     </div>
                     <div>
                         <dt class="text-xs text-muted-foreground">Rappel</dt>
@@ -114,14 +137,21 @@ const requestDelete = (): void => {
                 <div v-if="note.contacts.length > 0">
                     <h3 class="mb-2 font-medium">Contacts</h3>
                     <ul class="space-y-1 text-muted-foreground">
-                        <li v-for="contact in note.contacts" :key="contact.email">
+                        <li
+                            v-for="contact in note.contacts"
+                            :key="contact.email"
+                        >
                             {{ contact.name }} · {{ contact.email }}
                         </li>
                     </ul>
                 </div>
                 <div class="flex justify-end gap-2">
-                    <Button variant="outline" @click="open = false">Fermer</Button>
-                    <Button variant="destructive" @click="requestDelete">Supprimer</Button>
+                    <Button variant="outline" @click="open = false"
+                        >Fermer</Button
+                    >
+                    <Button variant="destructive" @click="requestDelete"
+                        >Supprimer</Button
+                    >
                     <Button @click="editNote">Modifier</Button>
                 </div>
             </div>

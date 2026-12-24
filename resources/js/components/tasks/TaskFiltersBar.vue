@@ -93,9 +93,7 @@ function reset() {
             ]"
             placeholder="Tous les projets"
             search-placeholder="Rechercher un projet…"
-            @update:model-value="
-                set('project', number(String($event ?? '')))
-            "
+            @update:model-value="set('project', number(String($event ?? '')))"
         />
 
         <SearchableSelect
@@ -122,9 +120,7 @@ function reset() {
             ]"
             placeholder="Toutes priorités"
             search-placeholder="Rechercher une priorité…"
-            @update:model-value="
-                set('priority', String($event ?? '') || null)
-            "
+            @update:model-value="set('priority', String($event ?? '') || null)"
         />
 
         <SearchableSelect

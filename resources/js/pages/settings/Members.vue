@@ -187,7 +187,9 @@ function editable(member: Member): boolean {
                     required
                     placeholder="Choisir un rôle"
                     search-placeholder="Rechercher un rôle…"
-                    :options="roles.map((role) => ({ value: role, label: role }))"
+                    :options="
+                        roles.map((role) => ({ value: role, label: role }))
+                    "
                 />
                 <InputError :message="errors.role" />
             </div>

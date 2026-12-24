@@ -224,10 +224,20 @@ const leaveStatusLabel: Record<LeaveRequest['status'], string> = {
             {{ month_label }}
         </h2>
         <div class="hidden sm:block">
-            <MonthGrid :days="days" @select-leave="openLeaveDetails" @select-date="openNewNote" @select-note="openNoteDetails" />
+            <MonthGrid
+                :days="days"
+                @select-leave="openLeaveDetails"
+                @select-date="openNewNote"
+                @select-note="openNoteDetails"
+            />
         </div>
         <div class="sm:hidden">
-            <DayList :days="days" @select-leave="openLeaveDetails" @select-date="openNewNote" @select-note="openNoteDetails" />
+            <DayList
+                :days="days"
+                @select-leave="openLeaveDetails"
+                @select-date="openNewNote"
+                @select-note="openNoteDetails"
+            />
         </div>
         <section class="rounded-2xl border border-border bg-card p-5">
             <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -392,8 +402,17 @@ const leaveStatusLabel: Record<LeaveRequest['status'], string> = {
         :projects="leaveProjects"
         :request="editingLeaveRequest"
     />
-    <CalendarNoteDialog v-model:open="noteDialogOpen" :date="noteDate" :note="selectedNote" />
-    <CalendarNoteDetailsDialog v-model:open="noteDetailsOpen" :note="selectedNote" @edit="editNote" @delete="requestDeleteNote" />
+    <CalendarNoteDialog
+        v-model:open="noteDialogOpen"
+        :date="noteDate"
+        :note="selectedNote"
+    />
+    <CalendarNoteDetailsDialog
+        v-model:open="noteDetailsOpen"
+        :note="selectedNote"
+        @edit="editNote"
+        @delete="requestDeleteNote"
+    />
     <ConfirmDialog
         v-model:open="noteDeleteConfirmOpen"
         title="Supprimer cette note ?"

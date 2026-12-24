@@ -73,7 +73,12 @@ const ownerId = ref(props.values.owner_id);
                 id="status_id"
                 v-model="statusId"
                 name="status_id"
-                :options="statuses.map((status) => ({ value: status.id, label: status.name }))"
+                :options="
+                    statuses.map((status) => ({
+                        value: status.id,
+                        label: status.name,
+                    }))
+                "
                 search-placeholder="Rechercher un statut…"
                 :required="requiredFields"
             />
@@ -85,7 +90,12 @@ const ownerId = ref(props.values.owner_id);
                 id="owner_id"
                 v-model="ownerId"
                 name="owner_id"
-                :options="owners.map((owner) => ({ value: owner.id, label: owner.name }))"
+                :options="
+                    owners.map((owner) => ({
+                        value: owner.id,
+                        label: owner.name,
+                    }))
+                "
                 search-placeholder="Rechercher un responsable…"
                 :required="requiredFields"
             />

@@ -60,7 +60,12 @@ watch([open, () => props.request], ([isOpen]) => {
                     name="project"
                     required
                     v-model="selectedProjectId"
-                    :options="options.map((project) => ({ value: project.id, label: project.name }))"
+                    :options="
+                        options.map((project) => ({
+                            value: project.id,
+                            label: project.name,
+                        }))
+                    "
                     search-placeholder="Rechercher un projet…"
                 />
             </label>

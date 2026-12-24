@@ -203,12 +203,14 @@ function confirmDestroy() {
                         :id="`replacement-${status.id}`"
                         v-model="replacement"
                         class="w-auto"
-                        :options="statuses
-                            .filter((other) => other.id !== status.id)
-                            .map((other) => ({
-                                value: other.id,
-                                label: other.name,
-                            }))"
+                        :options="
+                            statuses
+                                .filter((other) => other.id !== status.id)
+                                .map((other) => ({
+                                    value: other.id,
+                                    label: other.name,
+                                }))
+                        "
                         search-placeholder="Rechercher un statut…"
                     />
                     <Button

@@ -38,7 +38,9 @@ const searchInput = ref<HTMLInputElement | null>(null);
 const root = ref<HTMLElement | null>(null);
 
 const selected = computed(() =>
-    props.options.find((option) => String(option.value) === String(props.modelValue)),
+    props.options.find(
+        (option) => String(option.value) === String(props.modelValue),
+    ),
 );
 const filteredOptions = computed(() => {
     const query = search.value.trim().toLocaleLowerCase('fr');
@@ -80,7 +82,9 @@ function closeOnOutsideClick(event: MouseEvent): void {
 }
 
 onMounted(() => document.addEventListener('mousedown', closeOnOutsideClick));
-onBeforeUnmount(() => document.removeEventListener('mousedown', closeOnOutsideClick));
+onBeforeUnmount(() =>
+    document.removeEventListener('mousedown', closeOnOutsideClick),
+);
 </script>
 
 <template>
@@ -135,12 +139,14 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', closeOnOutsideCl
                     @click="select(option)"
                 >
                     <Check
-                        :class="cn(
-                            'size-4',
-                            selected?.value === option.value
-                                ? 'opacity-100'
-                                : 'opacity-0',
-                        )"
+                        :class="
+                            cn(
+                                'size-4',
+                                selected?.value === option.value
+                                    ? 'opacity-100'
+                                    : 'opacity-0',
+                            )
+                        "
                     />
                     <span class="truncate">{{ option.label }}</span>
                 </button>
